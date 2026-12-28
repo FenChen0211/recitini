@@ -35,6 +35,8 @@ export interface LearnerSaveRecord {
   readonly focusSnapshot?: SessionSnapshot;
   readonly paragraphReviews: readonly ParagraphReview[];
   readonly tokenFirstAttempts: readonly TokenFirstAttemptEvent[];
+  /** Raw ended recall rounds; scheduling modules update `paragraphReviews` separately. */
+  readonly recallResults: readonly RecallResult[];
   readonly dailySummaries: readonly DailyActivitySummary[];
   readonly mastery: TokenMasteryCounters;
   readonly coverage: CoverageCursorState;
@@ -58,6 +60,7 @@ export const StorageConflictCode = {
   DuplicateOperation: 'duplicate_operation',
   AlreadySettled: 'already_settled',
   PayloadMismatch: 'payload_mismatch',
+  ArticleNotFound: 'article_not_found',
 } as const;
 
 export type StorageConflictCode = (typeof StorageConflictCode)[keyof typeof StorageConflictCode];

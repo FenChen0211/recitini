@@ -13,3 +13,4 @@ export * from './word-history.js';
 export * from './persistence.js';
 export * from './analytics.js';
 export * from './errors.js';
+export { createEmptyLearnerRecord } from './record-factory.js';
