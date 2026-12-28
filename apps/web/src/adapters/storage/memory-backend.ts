@@ -8,12 +8,16 @@ export function createMemoryStorageBackend(): LearnerStorageBackend {
   const operations = new Map<OperationId, StoredOperation>();
   const mutex = createKeyedMutex();
 
+  function cloneRecord(record: LearnerSaveRecord): LearnerSaveRecord {
+    return structuredClone(record);
+  }
+
   function applyAtomic(write: LearnerAtomicWrite): void {
     for (const key of write.recordDeletes) {
       records.delete(key);
     }
     for (const update of write.recordUpdates) {
-      records.set(update.key, update.record);
+      records.set(update.key, cloneRecord(update.record));
     }
     if (write.operation) {
       operations.set(write.operation.operationId, write.operation.stored);
@@ -22,10 +26,11 @@ export function createMemoryStorageBackend(): LearnerStorageBackend {
 
   return {
     async getRecord(key) {
-      return await Promise.resolve(records.get(key) ?? null);
+      const record = records.get(key);
+      return await Promise.resolve(record ? cloneRecord(record) : null);
     },
     async putRecord(key, record) {
-      records.set(key, record);
+      records.set(key, cloneRecord(record));
       await Promise.resolve();
     },
     async deleteRecord(key) {

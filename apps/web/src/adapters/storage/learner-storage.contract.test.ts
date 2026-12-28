@@ -354,6 +354,64 @@ describe.each(adapters)('LearnerStoragePort ($name)', ({ create }) => {
   });
 });
 
+describe('LearnerStorageEngine memory isolation', () => {
+  it('does not mutate stored records when callers edit loaded objects', async () => {
+    const storage = createMemoryLearnerStorage();
+    const initial = createInitialRecord();
+    const persisted = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-clone',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: initial.progressVersion,
+      record: initial,
+    });
+    if (!persisted.ok) {
+      throw new Error('setup failed');
+    }
+
+    const loaded = await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion);
+    if (!loaded) {
+      throw new Error('load failed');
+    }
+    Object.assign(loaded.article, { title: 'mutated in place' });
+
+    const reloaded = await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion);
+    expect(reloaded?.article.title).toBe(FIXTURE_ARTICLE.title);
+  });
+
+  it('rejects concurrent reuse of the same operationId on different articles', async () => {
+    const storage = createMemoryLearnerStorage();
+    const articleA = createInitialRecord();
+    const articleB = createEmptyLearnerRecord(
+      { ...FIXTURE_ARTICLE, id: 'article-other', contentVersion: 'cv-other' },
+      'gen-other',
+      'pv-0',
+    );
+
+    const [first, second] = await Promise.all([
+      storage.execute({
+        kind: 'persist_record',
+        operationId: 'op-cross-article',
+        instanceGeneration: articleA.instanceGeneration,
+        progressVersion: articleA.progressVersion,
+        record: articleA,
+      }),
+      storage.execute({
+        kind: 'persist_record',
+        operationId: 'op-cross-article',
+        instanceGeneration: articleB.instanceGeneration,
+        progressVersion: articleB.progressVersion,
+        record: articleB,
+      }),
+    ]);
+
+    const outcomes = [first, second];
+    expect(outcomes.filter((item) => item.ok)).toHaveLength(1);
+    const rejected = outcomes.find((item) => !item.ok);
+    expect(rejected?.conflict.code).toBe(StorageConflictCode.PayloadMismatch);
+  });
+});
+
 describe('LearnerStorageEngine atomic commit (memory)', () => {
   it('allows retry after a failed atomic commit without stale_progress', async () => {
     let commitAttempts = 0;

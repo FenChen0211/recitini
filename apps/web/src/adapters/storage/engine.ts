@@ -121,23 +121,25 @@ export class LearnerStorageEngine implements LearnerStoragePort {
   }
 
   async execute(command: StorageCommand): Promise<StorageResult<StorageWriteAck>> {
-    const existingOp = await this.backend.getOperation(command.operationId);
-    if (existingOp) {
-      return resolveIdempotentAck(command, existingOp);
-    }
-
-    switch (command.kind) {
-      case 'persist_record':
-        return this.persistRecord(command);
-      case 'save_draft':
-        return this.saveDraft(command);
-      case 'commit_recall':
-        return this.commitRecall(command);
-      default: {
-        const _exhaustive: never = command;
-        return _exhaustive;
+    return this.backend.runExclusive(`operation:${command.operationId}`, async () => {
+      const existingOp = await this.backend.getOperation(command.operationId);
+      if (existingOp) {
+        return resolveIdempotentAck(command, existingOp);
       }
-    }
+
+      switch (command.kind) {
+        case 'persist_record':
+          return this.persistRecord(command);
+        case 'save_draft':
+          return this.saveDraft(command);
+        case 'commit_recall':
+          return this.commitRecall(command);
+        default: {
+          const _exhaustive: never = command;
+          return _exhaustive;
+        }
+      }
+    });
   }
 
   async deleteArticle(
