@@ -1,13 +1,33 @@
-import type { LearnerSaveRecord, LearnerStoragePort, SessionSnapshot } from '@recitini/contracts';
+import type {
+  LearnerSaveRecord,
+  LearnerStoragePort,
+  ProgressVersion,
+  SessionSnapshot,
+  TargetId,
+  TextDocumentId,
+} from '@recitini/contracts';
+
+export function learningSaveOperationId(
+  articleId: TextDocumentId,
+  targetId: TargetId,
+  progressVersion: ProgressVersion,
+): string {
+  return `op-learn:${articleId}:${targetId}:${progressVersion}`;
+}
+
+export function routeInitOperationId(articleId: TextDocumentId): string {
+  return `op-route-init:${articleId}`;
+}
 
 export async function persistLearningSnapshot(
   storage: LearnerStoragePort,
   record: LearnerSaveRecord,
   snapshot: SessionSnapshot,
+  operationId: string,
 ): Promise<LearnerSaveRecord> {
   const result = await storage.execute({
     kind: 'save_draft',
-    operationId: `op-learn-${crypto.randomUUID()}`,
+    operationId,
     instanceGeneration: record.instanceGeneration,
     progressVersion: record.progressVersion,
     snapshot: {

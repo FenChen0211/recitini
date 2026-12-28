@@ -72,7 +72,9 @@ export type MessageKey =
   | 'route.placeholderA3'
   | 'route.retryNote'
   | 'route.saveFailed'
-  | 'route.saving';
+  | 'route.saving'
+  | 'route.preparing'
+  | 'route.cardLabel';
 
 const zh: Record<MessageKey, string> = {
   'home.language': '界面语言',
@@ -148,6 +150,8 @@ const zh: Record<MessageKey, string> = {
   'route.retryNote': '已完成的目标重练不会重复增加进度。',
   'route.saveFailed': '保存进度失败，请重试。',
   'route.saving': '保存中…',
+  'route.preparing': '正在准备学习进度…',
+  'route.cardLabel': '卡片 {n}',
 };
 
 const en: Record<MessageKey, string> = {
@@ -227,6 +231,8 @@ const en: Record<MessageKey, string> = {
   'route.retryNote': 'Re-practicing a finished step does not increase progress twice.',
   'route.saveFailed': 'Could not save progress.',
   'route.saving': 'Saving…',
+  'route.preparing': 'Preparing your learning progress…',
+  'route.cardLabel': 'Card {n}',
 };
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = { zh, en };

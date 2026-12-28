@@ -5,7 +5,7 @@ import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
 import { initialLearningSnapshot } from './learning-snapshot.js';
-import { persistLearningSnapshot } from './persist-learning.js';
+import { persistLearningSnapshot, routeInitOperationId } from './persist-learning.js';
 import { completedCount, firstIncompleteTargetId } from './route-progress.js';
 import { useArticleLearning } from './use-article-learning.js';
 import { WireframeRouteKind } from './wireframe-route.js';
@@ -28,17 +28,22 @@ export function RoutePage() {
     if (!state || state.record.learningSnapshot) {
       return;
     }
-    let active = true;
+    const lifecycle = { active: true };
     const snapshot = initialLearningSnapshot(state.article, state.record.progressVersion);
-    void persistLearningSnapshot(storage, state.record, snapshot)
+    void persistLearningSnapshot(
+      storage,
+      state.record,
+      snapshot,
+      routeInitOperationId(state.article.id),
+    )
       .then(() => {
-        if (active) {
+        if (lifecycle.active) {
           reload();
         }
       })
       .catch(() => undefined);
     return () => {
-      active = false;
+      lifecycle.active = false;
     };
   }, [state, storage, reload]);
 
@@ -57,6 +62,14 @@ export function RoutePage() {
         <Link className="button" to={{ pathname: '/', search: langSearch }}>
           {t('article.back')}
         </Link>
+      </main>
+    );
+  }
+
+  if (!state.record.learningSnapshot) {
+    return (
+      <main className="shell">
+        <p className="meta">{t('route.preparing')}</p>
       </main>
     );
   }

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
 import { completeSnapshotTarget, updateSnapshotTarget } from './learning-snapshot.js';
-import { persistLearningSnapshot } from './persist-learning.js';
+import { learningSaveOperationId, persistLearningSnapshot } from './persist-learning.js';
 import {
   isOrderCorrect,
   moveCard,
@@ -61,10 +61,12 @@ export function LearnTargetPage() {
   }, [state, step, targetId]);
 
   const [cards, setCards] = useState<SortCard[] | null>(null);
+  const saveOperationIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setCards(null);
     setMessage(null);
+    saveOperationIdRef.current = null;
   }, [targetId]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -90,6 +92,17 @@ export function LearnTargetPage() {
     );
   }
 
+  if (!state.record.learningSnapshot) {
+    return (
+      <main className="shell">
+        <p className="meta">{t('route.preparing')}</p>
+        <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
+          {t('route.backRoute')}
+        </Link>
+      </main>
+    );
+  }
+
   const isSort =
     step.kind === WireframeRouteKind.ParagraphOrder ||
     step.kind === WireframeRouteKind.SentenceOrder;
@@ -107,7 +120,15 @@ export function LearnTargetPage() {
       if (markComplete) {
         snapshot = completeSnapshotTarget(snapshot, activeTarget);
       }
-      await persistLearningSnapshot(storage, activeState.record, snapshot);
+      const operationId =
+        saveOperationIdRef.current ??
+        learningSaveOperationId(
+          activeState.article.id,
+          activeTarget,
+          activeState.record.progressVersion,
+        );
+      saveOperationIdRef.current = operationId;
+      await persistLearningSnapshot(storage, activeState.record, snapshot, operationId);
       reload();
       void navigate({ pathname: routePath, search: langSearch });
     } catch {
@@ -147,7 +168,7 @@ export function LearnTargetPage() {
         <ol className="sort-list">
           {displayCards.map((card, index) => (
             <li key={card.id} className="sort-card">
-              <span className="meta">{card.id}</span>
+              <span className="meta">{t('route.cardLabel', { n: index + 1 })}</span>
               <p>{card.text}</p>
               <div className="row">
                 <button

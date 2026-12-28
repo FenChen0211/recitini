@@ -5,8 +5,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import { firstIncompleteTargetId } from '../route/route-progress.js';
-import { routePlanForArticle } from '../route/learning-snapshot.js';
+import {
+  resolveContinueLearning,
+  type ContinueLearningTarget,
+} from '../route/resolve-continue-learning.js';
 import { DEMO_EN_DOCUMENT, DEMO_ZH_DOCUMENT } from './demo-articles.js';
 
 export function HomePage() {
@@ -16,13 +18,7 @@ export function HomePage() {
   const [articles, setArticles] = useState<readonly LibraryArticleSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [continueLearning, setContinueLearning] = useState<{
-    articleId: string;
-    contentVersion: string;
-    title: string;
-    step: number;
-    total: number;
-  } | null>(null);
+  const [continueLearning, setContinueLearning] = useState<ContinueLearningTarget | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,33 +40,19 @@ export function HomePage() {
   }, [storage, attempt]);
 
   useEffect(() => {
-    let active = true;
-    const demo = language === 'en' ? DEMO_EN_DOCUMENT : DEMO_ZH_DOCUMENT;
+    const lifecycle = { active: true };
     setContinueLearning(null);
-    void storage
-      .loadRecord(demo.id, demo.contentVersion)
-      .then((record) => {
-        if (!active || !record?.learningSnapshot) {
-          return;
+    void resolveContinueLearning(storage)
+      .then((target) => {
+        if (lifecycle.active) {
+          setContinueLearning(target);
         }
-        const plan = routePlanForArticle(demo);
-        const snapshot = record.learningSnapshot;
-        const next =
-          firstIncompleteTargetId(plan, snapshot.completedTargetIds) ?? snapshot.currentTargetId;
-        const stepNode = plan.steps.find((item) => item.targetId === next);
-        setContinueLearning({
-          articleId: demo.id,
-          contentVersion: demo.contentVersion,
-          title: demo.title,
-          step: stepNode?.stepNumber ?? 1,
-          total: plan.steps.length,
-        });
       })
       .catch(() => undefined);
     return () => {
-      active = false;
+      lifecycle.active = false;
     };
-  }, [storage, language]);
+  }, [storage, attempt]);
 
   const primaryDemo = language === 'en' ? DEMO_EN_DOCUMENT : DEMO_ZH_DOCUMENT;
   const secondaryDemo = language === 'en' ? DEMO_ZH_DOCUMENT : DEMO_EN_DOCUMENT;
