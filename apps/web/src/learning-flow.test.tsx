@@ -1,0 +1,160 @@
+import 'fake-indexeddb/auto';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  createMemoryLearnerStorage,
+  createIndexedDbLearnerStorage,
+} from './adapters/storage/index.js';
+import { App } from './App.js';
+import { DEMO_EN_DOCUMENT as demo } from './features/library/demo-articles.js';
+import { clearImportDraft } from './features/library/import-draft.js';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  clearImportDraft();
+});
+
+async function follow(name: string) {
+  fireEvent.click(await screen.findByRole('link', { name }));
+}
+
+async function openDemo(storage = createMemoryLearnerStorage()) {
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  await follow('Continue');
+  await screen.findByText('Submit order');
+}
+
+function submitParagraphs(order = [/Morning light/, /Ms\. Wang/, /We take turns/]) {
+  for (const [position, text] of order.entries()) {
+    const cards = screen.getAllByRole('listitem');
+    const index = cards.findIndex((card) => within(card).queryByText(text));
+    expect(index).toBeGreaterThanOrEqual(position);
+    for (let i = index; i > position; i--) {
+      const card = screen.getByText(text).closest('li');
+      if (!card) throw new Error('Missing paragraph card');
+      fireEvent.click(within(card).getByRole('button', { name: 'Move up' }));
+    }
+  }
+  fireEvent.click(screen.getByText('Submit order'));
+}
+
+async function goHome() {
+  await follow('Article');
+  await follow('Back to home');
+}
+
+it('does not redirect after leaving a pending exercise save', async () => {
+  const storage = createMemoryLearnerStorage();
+  await openDemo(storage);
+  const execute = storage.execute.bind(storage);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const writes = vi.spyOn(storage, 'execute').mockImplementation(async (command) => {
+    await gate;
+    return execute(command);
+  });
+  submitParagraphs();
+  await screen.findByText('Saving…');
+  await follow('Skip (no completion)');
+  await goHome();
+  await follow('Paste to import');
+  await act(async () => {
+    release();
+    await writes.mock.results[0]?.value;
+  });
+  expect(screen.getByLabelText('Body')).toBeInTheDocument();
+  const record = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(1);
+});
+
+it('hides canonical answers on paragraph and sentence cards', async () => {
+  await openDemo();
+  expect(screen.queryAllByText(/^p\d+$/)).toHaveLength(0);
+  await follow('Skip (no completion)');
+  await screen.findByText(/0\/9 steps done/);
+  const step = screen.getByText('Sentence order · p2').closest('li');
+  if (!step) throw new Error('missing sentence step');
+  fireEvent.click(within(step).getByRole('link'));
+  await screen.findByText('Submit order');
+  expect(screen.queryAllByText(/^p\d+-s\d+$/)).toHaveLength(0);
+  expect(screen.getByText('Card 1')).toBeInTheDocument();
+});
+
+it('resumes the same English demo after switching to Chinese', async () => {
+  await openDemo();
+  submitParagraphs();
+  await screen.findByText(/1\/9 steps done/);
+  await goHome();
+  await screen.findByRole('link', { name: 'Continue learning' });
+  fireEvent.click(screen.getByText('中文界面'));
+  await follow('继续学习');
+  await screen.findByText('已完成 1/9 关 · 推荐第 2 关');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(demo.title);
+});
+
+it('resumes an imported article after the first practice', async () => {
+  window.history.pushState({}, '', '/import?lang=en');
+  render(<App storage={createMemoryLearnerStorage()} />);
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'My notes' } });
+  fireEvent.change(screen.getByLabelText('Body'), {
+    target: { value: 'One. Two.\n\nThree. Four.' },
+  });
+  fireEvent.click(screen.getByText('Preview segmentation'));
+  fireEvent.click(await screen.findByText('Confirm save'));
+  await follow('My notes');
+  await follow('Learning route');
+  await follow('Continue');
+  await screen.findByText('Submit order');
+  submitParagraphs([/One\./, /Three\./]);
+  await goHome();
+  await follow('Continue learning');
+  await screen.findByText(/1\/\d+ steps done/);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My notes');
+});
+
+describe.each([
+  { name: 'memory', create: createMemoryLearnerStorage },
+  {
+    name: 'IndexedDB',
+    create: () => createIndexedDbLearnerStorage('route-' + crypto.randomUUID()),
+  },
+])('practice saves ($name)', ({ create }) => {
+  it('enters first practice immediately without a background draft write', async () => {
+    const storage = create();
+    const writes = vi.spyOn(storage, 'execute');
+    await openDemo(storage);
+    expect(writes.mock.calls.map(([command]) => command.kind)).toEqual(['persist_record']);
+    submitParagraphs();
+    await screen.findByText(/1\/9 steps done/);
+    expect(writes.mock.calls.map(([command]) => command.kind)).toEqual([
+      'persist_record',
+      'save_draft',
+    ]);
+  });
+
+  it('replays a committed save after a lost acknowledgement without double progress', async () => {
+    const storage = create();
+    await openDemo(storage);
+    const execute = storage.execute.bind(storage);
+    const writes = vi
+      .spyOn(storage, 'execute')
+      .mockImplementation(execute)
+      .mockImplementationOnce(async (command) => {
+        await execute(command);
+        throw new Error('lost acknowledgement');
+      });
+    submitParagraphs();
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByText('Submit order'));
+    expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+    await screen.findByText(/1\/9 steps done/);
+    const record = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(1);
+  });
+});

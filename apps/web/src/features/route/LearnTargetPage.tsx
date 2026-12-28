@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useLearnerStorage } from '../../app/StorageContext.js';
@@ -30,7 +30,7 @@ export function LearnTargetPage() {
   );
   const routePath = articleId ? `/articles/${articleId}/learn` : '/';
 
-  const { loading, failed, state, reload } = useArticleLearning(articleId, contentVersion);
+  const { loading, failed, state } = useArticleLearning(articleId, contentVersion);
   const step = state && targetId ? findWireframeStep(state.routePlan, targetId) : undefined;
 
   const canonicalIds = useMemo(() => {
@@ -61,13 +61,17 @@ export function LearnTargetPage() {
   }, [state, step, targetId]);
 
   const [cards, setCards] = useState<SortCard[] | null>(null);
-  const saveOperationIdRef = useRef<string | null>(null);
+  const exercise = useRef(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCards(null);
     setMessage(null);
-    saveOperationIdRef.current = null;
-  }, [targetId]);
+    setSaving(false);
+    // Invalidate pending callbacks on navigation, including browser Back.
+    return () => {
+      exercise.current += 1;
+    };
+  }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -96,34 +100,29 @@ export function LearnTargetPage() {
     step.kind === WireframeRouteKind.ParagraphOrder ||
     step.kind === WireframeRouteKind.SentenceOrder;
 
-  async function finishStep(markComplete: boolean) {
-    if (!state || !targetId) {
-      return;
-    }
-    const activeState = state;
-    const activeTarget = targetId;
+  async function finishStep() {
+    if (!state || !targetId || saving) return;
+    const activeExercise = exercise.current;
+    const operationId = learningSaveOperationId(
+      state.article.id,
+      targetId,
+      state.record.progressVersion,
+    );
     setSaving(true);
     setMessage(null);
     try {
-      let snapshot = updateSnapshotTarget(activeState.snapshot, activeTarget);
-      if (markComplete) {
-        snapshot = completeSnapshotTarget(snapshot, activeTarget);
+      const snapshot = completeSnapshotTarget(
+        updateSnapshotTarget(state.snapshot, targetId),
+        targetId,
+      );
+      await persistLearningSnapshot(storage, state.record, snapshot, operationId);
+      if (exercise.current === activeExercise) {
+        void navigate({ pathname: routePath, search: langSearch });
       }
-      const operationId =
-        saveOperationIdRef.current ??
-        learningSaveOperationId(
-          activeState.article.id,
-          activeTarget,
-          activeState.record.progressVersion,
-        );
-      saveOperationIdRef.current = operationId;
-      await persistLearningSnapshot(storage, activeState.record, snapshot, operationId);
-      reload();
-      void navigate({ pathname: routePath, search: langSearch });
     } catch {
-      setMessage(t('route.saveFailed'));
+      if (exercise.current === activeExercise) setMessage(t('route.saveFailed'));
     } finally {
-      setSaving(false);
+      if (exercise.current === activeExercise) setSaving(false);
     }
   }
 
@@ -196,7 +195,7 @@ export function LearnTargetPage() {
               setMessage(t('route.sortWrong'));
               return;
             }
-            void finishStep(true).then(() => undefined);
+            void finishStep();
           }}
         >
           {saving ? t('route.saving') : t('route.submitSort')}
