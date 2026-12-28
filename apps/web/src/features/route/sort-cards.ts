@@ -60,7 +60,10 @@ export function sentenceSortCards(
   return shuffleDeterministic(cards, `${targetId}:sentences`);
 }
 
-export function isOrderCorrect(cards: readonly SortCard[], canonicalIds: readonly string[]): boolean {
+export function isOrderCorrect(
+  cards: readonly SortCard[],
+  canonicalIds: readonly string[],
+): boolean {
   if (cards.length !== canonicalIds.length) {
     return false;
   }

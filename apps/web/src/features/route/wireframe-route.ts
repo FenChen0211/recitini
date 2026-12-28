@@ -21,10 +21,7 @@ export interface WireframeRouteStep {
   readonly stage: LearningStage;
   readonly kind: WireframeRouteKind;
   readonly labelKey:
-    | 'route.stepParagraphOrder'
-    | 'route.stepSentenceOrder'
-    | 'route.stepCloze'
-    | 'route.stepRecall';
+    'route.stepParagraphOrder' | 'route.stepSentenceOrder' | 'route.stepCloze' | 'route.stepRecall';
   readonly labelParams: Readonly<Record<string, string | number>>;
   readonly paragraphId?: string;
   readonly stepNumber: number;

@@ -4,10 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import {
-  completeSnapshotTarget,
-  updateSnapshotTarget,
-} from './learning-snapshot.js';
+import { completeSnapshotTarget, updateSnapshotTarget } from './learning-snapshot.js';
 import { persistLearningSnapshot } from './persist-learning.js';
 import {
   isOrderCorrect,
@@ -17,10 +14,7 @@ import {
   type SortCard,
 } from './sort-cards.js';
 import { useArticleLearning } from './use-article-learning.js';
-import {
-  findWireframeStep,
-  WireframeRouteKind,
-} from './wireframe-route.js';
+import { findWireframeStep, WireframeRouteKind } from './wireframe-route.js';
 
 export function LearnTargetPage() {
   const { articleId, targetId: rawTargetId } = useParams<{ articleId: string; targetId: string }>();

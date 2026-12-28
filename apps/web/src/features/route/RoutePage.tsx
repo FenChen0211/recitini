@@ -105,7 +105,11 @@ export function RoutePage() {
               <li
                 key={step.targetId}
                 className={
-                  complete ? 'route-node route-node-done' : current ? 'route-node route-node-current' : 'route-node'
+                  complete
+                    ? 'route-node route-node-done'
+                    : current
+                      ? 'route-node route-node-current'
+                      : 'route-node'
                 }
               >
                 <div>
