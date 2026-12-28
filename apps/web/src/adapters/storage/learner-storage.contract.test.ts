@@ -66,6 +66,24 @@ describe.each(adapters)('LearnerStoragePort ($name)', ({ create }) => {
     ]);
   });
 
+  it('rejects persist_record when command and record generations differ', async () => {
+    const storage = create();
+    const initial = createInitialRecord();
+    const mismatched = { ...initial, instanceGeneration: 'gen-inside-record' };
+    const result = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-gen-mismatch',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: initial.progressVersion,
+      record: mismatched,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) {
+      return;
+    }
+    expect(result.conflict.code).toBe(StorageConflictCode.PayloadMismatch);
+  });
+
   it('deduplicates operations by operationId', async () => {
     const storage = create();
     const initial = createInitialRecord();

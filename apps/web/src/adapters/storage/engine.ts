@@ -213,6 +213,15 @@ export class LearnerStorageEngine implements LearnerStoragePort {
           },
         };
       }
+      if (command.instanceGeneration !== command.record.instanceGeneration) {
+        return {
+          ok: false,
+          conflict: {
+            code: StorageConflictCode.PayloadMismatch,
+            message: 'Command and record instance generations differ.',
+          },
+        };
+      }
 
       const existing = await this.backend.getRecord(key);
 
