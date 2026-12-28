@@ -4,7 +4,7 @@ import { CONTRACTS_VERSION, PracticeMode, type LearnerSaveRecord } from './index
 
 describe('@recitini/contracts', () => {
   it('exposes the first shared schema version', () => {
-    expect(CONTRACTS_VERSION).toBe('0.1.0');
+    expect(CONTRACTS_VERSION).toBe('0.1.1');
   });
 
   it('allows composing a minimal learner save record', () => {
@@ -31,6 +31,7 @@ describe('@recitini/contracts', () => {
       },
       paragraphReviews: [],
       tokenFirstAttempts: [],
+      recallResults: [],
       dailySummaries: [],
       mastery: { verifiedPositions: 0, pendingVerificationPositions: 0 },
       coverage: {
