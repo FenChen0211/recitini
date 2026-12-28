@@ -139,3 +139,40 @@ h2 {
 .error {
   color: #a00;
 }
+
+.route-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.route-node {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px dashed #ccc;
+}
+
+.route-node-done {
+  opacity: 0.85;
+}
+
+.route-node-current {
+  background: #f4f8ff;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.sort-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sort-card {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem;
+  border: 1px dashed #999;
+}

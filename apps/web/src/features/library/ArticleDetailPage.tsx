@@ -94,9 +94,23 @@ export function ArticleDetailPage() {
         })}
       </section>
 
-      <Link className="button secondary" to={{ pathname: '/', search: langSearch }}>
-        {t('article.back')}
-      </Link>
+      <div className="row">
+        <Link
+          className="button"
+          to={{
+            pathname: `/articles/${article.id}/learn`,
+            search: withUiLanguageSearch(
+              contentVersion ? `?cv=${encodeURIComponent(contentVersion)}` : '',
+              language,
+            ),
+          }}
+        >
+          {t('article.startLearning')}
+        </Link>
+        <Link className="button secondary" to={{ pathname: '/', search: langSearch }}>
+          {t('article.back')}
+        </Link>
+      </div>
     </main>
   );
 }

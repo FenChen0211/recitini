@@ -43,7 +43,36 @@ export type MessageKey =
   | 'article.focusParagraph'
   | 'article.back'
   | 'article.notFound'
-  | 'article.loadFailed';
+  | 'article.loadFailed'
+  | 'article.startLearning'
+  | 'home.continueLearning'
+  | 'home.continueMeta'
+  | 'route.title'
+  | 'route.progress'
+  | 'route.continue'
+  | 'route.backArticle'
+  | 'route.backRoute'
+  | 'route.mapHeading'
+  | 'route.stepLabel'
+  | 'route.sortBadge'
+  | 'route.a3Badge'
+  | 'route.jump'
+  | 'route.retry'
+  | 'route.loadFailed'
+  | 'route.stepParagraphOrder'
+  | 'route.stepSentenceOrder'
+  | 'route.stepCloze'
+  | 'route.stepRecall'
+  | 'route.sortLead'
+  | 'route.moveUp'
+  | 'route.moveDown'
+  | 'route.submitSort'
+  | 'route.sortWrong'
+  | 'route.skipNoProgress'
+  | 'route.placeholderA3'
+  | 'route.retryNote'
+  | 'route.saveFailed'
+  | 'route.saving';
 
 const zh: Record<MessageKey, string> = {
   'home.language': '界面语言',
@@ -90,6 +119,35 @@ const zh: Record<MessageKey, string> = {
   'article.back': '返回首页',
   'article.notFound': '找不到这篇文章。',
   'article.loadFailed': '读取文章失败，请返回首页重试。',
+  'article.startLearning': '学习路线',
+  'home.continueLearning': '继续学习',
+  'home.continueMeta': '第 {step}/{total} 关 · {title}',
+  'route.title': '学习路线',
+  'route.progress': '已完成 {done}/{total} 关 · 推荐第 {step} 关',
+  'route.continue': '继续学习',
+  'route.backArticle': '文章详情',
+  'route.backRoute': '返回路线',
+  'route.mapHeading': '全部关卡（可跳关）',
+  'route.stepLabel': '第 {n}/{total} 关',
+  'route.sortBadge': '排序',
+  'route.a3Badge': 'A3 占位',
+  'route.jump': '进入',
+  'route.retry': '重练',
+  'route.loadFailed': '无法加载学习进度，请返回重试。',
+  'route.stepParagraphOrder': '段落排序（全文）',
+  'route.stepSentenceOrder': '句子排序 · {paragraphId}',
+  'route.stepCloze': '局部填空 · {paragraphId}',
+  'route.stepRecall': '段落回忆 · {paragraphId}',
+  'route.sortLead': '用上下按钮调整顺序，正确后提交。跳关不会记为完成。',
+  'route.moveUp': '上移',
+  'route.moveDown': '下移',
+  'route.submitSort': '提交排序',
+  'route.sortWrong': '顺序还不对，再试试。',
+  'route.skipNoProgress': '跳关（不记完成）',
+  'route.placeholderA3': '填空与段落回忆将在 A3 接入。跳关不会增加完成进度。',
+  'route.retryNote': '已完成的目标重练不会重复增加进度。',
+  'route.saveFailed': '保存进度失败，请重试。',
+  'route.saving': '保存中…',
 };
 
 const en: Record<MessageKey, string> = {
@@ -140,6 +198,35 @@ const en: Record<MessageKey, string> = {
   'article.back': 'Back to home',
   'article.notFound': 'Article not found.',
   'article.loadFailed': 'Could not load this article. Go back and try again.',
+  'article.startLearning': 'Learning route',
+  'home.continueLearning': 'Continue learning',
+  'home.continueMeta': 'Step {step}/{total} · {title}',
+  'route.title': 'Learning route',
+  'route.progress': '{done}/{total} steps done · next step {step}',
+  'route.continue': 'Continue',
+  'route.backArticle': 'Article',
+  'route.backRoute': 'Back to route',
+  'route.mapHeading': 'All steps (skip anytime)',
+  'route.stepLabel': 'Step {n}/{total}',
+  'route.sortBadge': 'sort',
+  'route.a3Badge': 'A3 placeholder',
+  'route.jump': 'Open',
+  'route.retry': 'Retry',
+  'route.loadFailed': 'Could not load learning progress.',
+  'route.stepParagraphOrder': 'Paragraph order (full text)',
+  'route.stepSentenceOrder': 'Sentence order · {paragraphId}',
+  'route.stepCloze': 'Cloze window · {paragraphId}',
+  'route.stepRecall': 'Paragraph recall · {paragraphId}',
+  'route.sortLead': 'Reorder with the buttons, then submit. Skipping does not mark completion.',
+  'route.moveUp': 'Move up',
+  'route.moveDown': 'Move down',
+  'route.submitSort': 'Submit order',
+  'route.sortWrong': 'Not correct yet.',
+  'route.skipNoProgress': 'Skip (no completion)',
+  'route.placeholderA3': 'Cloze and recall arrive in A3. Skipping does not add progress.',
+  'route.retryNote': 'Re-practicing a finished step does not increase progress twice.',
+  'route.saveFailed': 'Could not save progress.',
+  'route.saving': 'Saving…',
 };
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = { zh, en };

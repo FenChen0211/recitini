@@ -5,6 +5,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
+import { firstIncompleteTargetId } from '../route/route-progress.js';
+import { routePlanForArticle } from '../route/learning-snapshot.js';
 import { DEMO_EN_DOCUMENT, DEMO_ZH_DOCUMENT } from './demo-articles.js';
 
 export function HomePage() {
@@ -14,6 +16,13 @@ export function HomePage() {
   const [articles, setArticles] = useState<readonly LibraryArticleSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [continueLearning, setContinueLearning] = useState<{
+    articleId: string;
+    contentVersion: string;
+    title: string;
+    step: number;
+    total: number;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -33,6 +42,35 @@ export function HomePage() {
       active = false;
     };
   }, [storage, attempt]);
+
+  useEffect(() => {
+    let active = true;
+    const demo = language === 'en' ? DEMO_EN_DOCUMENT : DEMO_ZH_DOCUMENT;
+    setContinueLearning(null);
+    void storage
+      .loadRecord(demo.id, demo.contentVersion)
+      .then((record) => {
+        if (!active || !record?.learningSnapshot) {
+          return;
+        }
+        const plan = routePlanForArticle(demo);
+        const snapshot = record.learningSnapshot;
+        const next =
+          firstIncompleteTargetId(plan, snapshot.completedTargetIds) ?? snapshot.currentTargetId;
+        const stepNode = plan.steps.find((item) => item.targetId === next);
+        setContinueLearning({
+          articleId: demo.id,
+          contentVersion: demo.contentVersion,
+          title: demo.title,
+          step: stepNode?.stepNumber ?? 1,
+          total: plan.steps.length,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [storage, language]);
 
   const primaryDemo = language === 'en' ? DEMO_EN_DOCUMENT : DEMO_ZH_DOCUMENT;
   const secondaryDemo = language === 'en' ? DEMO_ZH_DOCUMENT : DEMO_EN_DOCUMENT;
@@ -72,6 +110,31 @@ export function HomePage() {
       </header>
 
       <h1>{t('home.title')}</h1>
+
+      {continueLearning ? (
+        <section className="panel">
+          <h2>{t('home.continueLearning')}</h2>
+          <p className="lede">
+            {t('home.continueMeta', {
+              step: continueLearning.step,
+              total: continueLearning.total,
+              title: continueLearning.title,
+            })}
+          </p>
+          <Link
+            className="button"
+            to={{
+              pathname: `/articles/${continueLearning.articleId}/learn`,
+              search: withUiLanguageSearch(
+                `?cv=${encodeURIComponent(continueLearning.contentVersion)}`,
+                language,
+              ),
+            }}
+          >
+            {t('home.continueLearning')}
+          </Link>
+        </section>
+      ) : null}
 
       <section className="panel">
         <h2>{t('home.demoBadge')}</h2>
