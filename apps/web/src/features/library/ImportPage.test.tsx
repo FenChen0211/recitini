@@ -4,8 +4,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { UiLanguageProvider } from '../../i18n/UiLanguageContext.js';
-import { clearImportDraft, writeImportDraft } from './import-draft.js';
+import { clearImportDraft, writeImportDraft, useImportDraft } from './import-draft.js';
 import { ImportPage } from './ImportPage.js';
+
+function Form() {
+  const session = useImportDraft();
+  return <ImportPage session={session} />;
+}
 
 describe('ImportPage', () => {
   afterEach(() => {
@@ -19,7 +24,7 @@ describe('ImportPage', () => {
       <StrictMode>
         <MemoryRouter initialEntries={['/import?lang=en']}>
           <UiLanguageProvider>
-            <ImportPage />
+            <Form />
           </UiLanguageProvider>
         </MemoryRouter>
       </StrictMode>,

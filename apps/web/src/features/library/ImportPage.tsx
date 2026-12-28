@@ -1,23 +1,17 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import { readImportDraft, writeImportDraft } from './import-draft.js';
+import type { DraftSession } from './import-draft.js';
 
-export function ImportPage() {
+export function ImportPage({ session }: { session: DraftSession }) {
   const { t, language } = useUiLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const langSearch = withUiLanguageSearch(location.search, language);
 
-  const [title, setTitle] = useState(() => readImportDraft()?.title ?? '');
-  const [bodyText, setBodyText] = useState(() => readImportDraft()?.bodyText ?? '');
-  const [bodyLanguage, setBodyLanguage] = useState(() => readImportDraft()?.bodyLanguage ?? 'zh');
-
-  useEffect(() => {
-    writeImportDraft({ title, bodyText, bodyLanguage });
-  }, [title, bodyText, bodyLanguage]);
+  const draft = session.draft ?? { title: '', bodyText: '', bodyLanguage: 'zh' };
+  const { title, bodyText, bodyLanguage } = draft;
 
   return (
     <main className="shell">
@@ -25,6 +19,7 @@ export function ImportPage() {
       <h1>{t('import.title')}</h1>
       <p className="lede">{t('import.lead')}</p>
 
+      {session.unsaved && <p role="alert">{t('import.unsaved')}</p>}
       <form
         className="panel form"
         onSubmit={(event) => {
@@ -40,7 +35,7 @@ export function ImportPage() {
           <input
             value={title}
             onChange={(event) => {
-              setTitle(event.target.value);
+              session.update({ ...draft, title: event.target.value });
             }}
           />
         </label>
@@ -49,12 +44,12 @@ export function ImportPage() {
           <select
             value={bodyLanguage}
             onChange={(event) => {
-              setBodyLanguage(event.target.value);
+              session.update({ ...draft, bodyLanguage: event.target.value });
             }}
           >
-            <option value="zh">zh</option>
-            <option value="en">en</option>
-            <option value="und">und</option>
+            <option value="zh">{t('import.zh')}</option>
+            <option value="en">{t('import.en')}</option>
+            <option value="und">{t('import.und')}</option>
           </select>
         </label>
         <label>
@@ -63,7 +58,7 @@ export function ImportPage() {
             rows={12}
             value={bodyText}
             onChange={(event) => {
-              setBodyText(event.target.value);
+              session.update({ ...draft, bodyText: event.target.value });
             }}
             required
           />

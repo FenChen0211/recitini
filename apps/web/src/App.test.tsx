@@ -1,13 +1,18 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, cleanup, render, waitFor, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createMemoryLearnerStorage } from './adapters/storage/index.js';
 import { App } from './App';
-import { clearImportDraft } from './features/library/import-draft.js';
+import {
+  readImportDraft,
+  writeImportDraft,
+  clearImportDraft,
+} from './features/library/import-draft.js';
 
 describe('App (A1 library shell)', () => {
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     clearImportDraft();
   });
 
@@ -20,5 +25,70 @@ describe('App (A1 library shell)', () => {
     const openP2 = screen.getByRole('link', { name: /open paragraph 2/i });
     expect(openP2.getAttribute('href')).toContain('paragraph=p2');
     expect(openP2.getAttribute('href')).toContain('lang=en');
+  });
+
+  it('retries a failed library read without reporting an empty library', async () => {
+    window.history.pushState({}, '', '/?lang=en');
+    const storage = createMemoryLearnerStorage();
+    vi.spyOn(storage, 'listArticles').mockRejectedValueOnce(new Error('offline'));
+    render(<App storage={storage} />);
+    expect(screen.queryByText(/No articles yet/)).toBeNull();
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText(/No articles yet/);
+  });
+
+  it('keeps unsaved text through a language switch and imports it despite blocked session storage', async () => {
+    window.history.pushState({}, '', '/import?lang=en');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    render(<App storage={createMemoryLearnerStorage()} />);
+    fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'Hello.' } });
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(screen.getByText('Back to home'));
+    fireEvent.click(screen.getByText('中文界面'));
+    fireEvent.click(screen.getByText('粘贴导入'));
+    expect(screen.getByLabelText('正文')).toHaveValue('Hello.');
+    fireEvent.click(screen.getByText('预览切分'));
+    await screen.findByText('Hello.');
+    fireEvent.click(screen.getByText('确认保存'));
+    await screen.findByText(/1 段 · /);
+    fireEvent.click(screen.getByText('英文界面'));
+    await screen.findByText(/1 paragraph · /);
+  });
+
+  it('does not clear a newer draft or redirect when a previous save finishes', async () => {
+    writeImportDraft({ title: 'old', bodyText: 'first', bodyLanguage: 'en' });
+    window.history.pushState({}, '', '/import/preview?lang=en');
+    const storage = createMemoryLearnerStorage();
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const execute = storage.execute.bind(storage);
+    vi.spyOn(storage, 'execute').mockImplementation(async (command) => {
+      await pending;
+      return execute(command);
+    });
+    render(<App storage={storage} />);
+    fireEvent.click(screen.getByText('Confirm save'));
+    act(() => {
+      window.history.pushState({}, '', '/import?lang=en');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    fireEvent.change(await screen.findByLabelText('Body'), { target: { value: 'second' } });
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await waitFor(async () => {
+      expect(await storage.listArticles()).toHaveLength(1);
+    });
+    expect(readImportDraft()?.bodyText).toBe('second');
+    expect(screen.getByLabelText('Body')).toHaveValue('second');
   });
 });

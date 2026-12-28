@@ -1,15 +1,15 @@
 import { createEmptyLearnerRecord } from '@recitini/contracts';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import { clearImportDraft, readImportDraft } from './import-draft.js';
+import type { DraftSession } from './import-draft.js';
 import { buildTextDocumentStub, excerptForRange } from './segmentation-stub.js';
 
-export function ImportPreviewPage() {
-  const draft = readImportDraft();
+export function ImportPreviewPage({ session }: { session: DraftSession }) {
+  const { draft } = session;
   const { t, language } = useUiLanguage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,6 +19,14 @@ export function ImportPreviewPage() {
   const [saving, setSaving] = useState(false);
   const saveAttemptRef = useRef(0);
 
+  // Browser Back can leave the preview even while the edit link is disabled.
+  useLayoutEffect(
+    () => () => {
+      saveAttemptRef.current += 1;
+    },
+    [],
+  );
+
   const article = useMemo(() => {
     if (!draft?.bodyText.trim()) {
       return null;
@@ -27,16 +35,16 @@ export function ImportPreviewPage() {
     return buildTextDocumentStub({
       id: articleId,
       contentVersion: 'cv-import-1',
-      title: draft.title.trim() || (language === 'en' ? 'Imported passage' : '导入文章'),
+      title: draft.title.trim() || t('preview.untitled'),
       bodyLanguage: draft.bodyLanguage,
       bodyText: draft.bodyText,
     });
-  }, [draft, language]);
+  }, [draft, t]);
 
   if (!draft || !article) {
     return (
       <main className="shell">
-        <p className="lede">{t('home.emptyLibrary')}</p>
+        <p className="lede">{t('preview.noDraft')}</p>
         <Link className="button" to={{ pathname: '/import', search: langSearch }}>
           {t('import.title')}
         </Link>
@@ -95,14 +103,12 @@ export function ImportPreviewPage() {
                   progressVersion: record.progressVersion,
                   record,
                 });
+                if (attempt !== saveAttemptRef.current) return;
                 if (!result.ok) {
                   setError(t('preview.failed'));
                   return;
                 }
-                if (attempt !== saveAttemptRef.current) {
-                  return;
-                }
-                clearImportDraft();
+                session.clear();
                 void navigate({ pathname: '/', search: langSearch });
               } catch {
                 setError(t('preview.failed'));

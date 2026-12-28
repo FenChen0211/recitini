@@ -1,6 +1,18 @@
 import type { UiLanguage } from './types.js';
 
 export type MessageKey =
+  | 'home.language'
+  | 'home.savedOne'
+  | 'home.savedMany'
+  | 'home.loading'
+  | 'home.failed'
+  | 'home.retry'
+  | 'import.unsaved'
+  | 'import.zh'
+  | 'import.en'
+  | 'import.und'
+  | 'preview.untitled'
+  | 'preview.noDraft'
   | 'app.name'
   | 'home.title'
   | 'home.import'
@@ -33,6 +45,18 @@ export type MessageKey =
   | 'article.loadFailed';
 
 const zh: Record<MessageKey, string> = {
+  'home.language': '界面语言',
+  'home.savedOne': '{count} 段 · {version}',
+  'home.savedMany': '{count} 段 · {version}',
+  'home.loading': '正在读取书库…',
+  'home.failed': '无法读取书库，请重试。',
+  'home.retry': '重试',
+  'import.unsaved': '草稿仅保留在当前页面，刷新或关闭后可能丢失。',
+  'import.zh': '中文',
+  'import.en': '英语',
+  'import.und': '未指定',
+  'preview.untitled': '导入文章',
+  'preview.noDraft': '暂无可预览的正文。',
   'app.name': 'Recitini',
   'home.title': '背长文，一步一步来',
   'home.import': '粘贴导入',
@@ -66,6 +90,19 @@ const zh: Record<MessageKey, string> = {
 };
 
 const en: Record<MessageKey, string> = {
+  'home.language': 'UI language',
+  'home.savedOne': '{count} paragraph · {version}',
+  'home.savedMany': '{count} paragraphs · {version}',
+  'home.loading': 'Loading library…',
+  'home.failed': 'Could not load your library.',
+  'home.retry': 'Retry',
+  'import.unsaved':
+    'Draft kept in memory only. Refreshing or closing this tab may lose your edits.',
+  'import.zh': 'Chinese',
+  'import.en': 'English',
+  'import.und': 'Unspecified',
+  'preview.untitled': 'Imported passage',
+  'preview.noDraft': 'No draft to preview.',
   'app.name': 'Recitini',
   'home.title': 'Memorize long passages, one step at a time',
   'home.import': 'Paste to import',

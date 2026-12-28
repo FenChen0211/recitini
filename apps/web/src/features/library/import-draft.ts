@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 const STORAGE_KEY = 'recitini-import-draft-v1';
 
 export interface ImportDraft {
@@ -26,10 +28,36 @@ export function readImportDraft(): ImportDraft | null {
   }
 }
 
-export function writeImportDraft(draft: ImportDraft): void {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+export function writeImportDraft(draft: ImportDraft): boolean {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function clearImportDraft(): void {
-  sessionStorage.removeItem(STORAGE_KEY);
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // A committed article must not be retried just because cleanup was blocked.
+  }
 }
+
+export function useImportDraft() {
+  const [draft, setDraft] = useState(readImportDraft);
+  const [unsaved, setUnsaved] = useState(false);
+  function update(next: ImportDraft) {
+    setDraft(next);
+    setUnsaved(!writeImportDraft(next));
+  }
+  function clear() {
+    clearImportDraft();
+    setDraft(null);
+    setUnsaved(false);
+  }
+  return { draft, unsaved, update, clear };
+}
+
+export type DraftSession = ReturnType<typeof useImportDraft>;

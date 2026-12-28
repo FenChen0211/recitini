@@ -11,19 +11,28 @@ export function HomePage() {
   const storage = useLearnerStorage();
   const { language, setLanguage, t } = useUiLanguage();
   const location = useLocation();
-  const [articles, setArticles] = useState<readonly LibraryArticleSummary[]>([]);
+  const [articles, setArticles] = useState<readonly LibraryArticleSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void storage.listArticles().then((items) => {
-      if (active) {
-        setArticles(items);
-      }
-    });
+    setArticles(null);
+    setFailed(false);
+    void storage
+      .listArticles()
+      .then((items) => {
+        if (active) {
+          setArticles(items);
+        }
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
     };
-  }, [storage]);
+  }, [storage, attempt]);
 
   const primaryDemo = language === 'en' ? DEMO_EN_DOCUMENT : DEMO_ZH_DOCUMENT;
   const secondaryDemo = language === 'en' ? DEMO_ZH_DOCUMENT : DEMO_EN_DOCUMENT;
@@ -40,7 +49,7 @@ export function HomePage() {
     <main className="shell">
       <header className="toolbar">
         <p className="eyebrow">{t('app.name')}</p>
-        <div className="lang-toggle" role="group" aria-label="UI language">
+        <div className="lang-toggle" role="group" aria-label={t('home.language')}>
           <button
             type="button"
             className={language === 'zh' ? 'active' : undefined}
@@ -105,7 +114,21 @@ export function HomePage() {
             {t('home.import')}
           </Link>
         </div>
-        {articles.length === 0 ? (
+        {failed ? (
+          <div>
+            <p role="alert">{t('home.failed')}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setAttempt((n) => n + 1);
+              }}
+            >
+              {t('home.retry')}
+            </button>
+          </div>
+        ) : articles === null ? (
+          <p role="status">{t('home.loading')}</p>
+        ) : articles.length === 0 ? (
           <p className="lede">{t('home.emptyLibrary')}</p>
         ) : (
           <ul className="list">
@@ -123,7 +146,10 @@ export function HomePage() {
                   {article.title}
                 </Link>
                 <span className="meta">
-                  {article.paragraphCount} p · {article.progressVersion}
+                  {t(article.paragraphCount === 1 ? 'home.savedOne' : 'home.savedMany', {
+                    count: article.paragraphCount,
+                    version: article.progressVersion,
+                  })}
                 </span>
               </li>
             ))}
