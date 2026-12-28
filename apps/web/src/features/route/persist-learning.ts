@@ -15,10 +15,6 @@ export function learningSaveOperationId(
   return `op-learn:${articleId}:${targetId}:${progressVersion}`;
 }
 
-export function routeInitOperationId(articleId: TextDocumentId): string {
-  return `op-route-init:${articleId}`;
-}
-
 export async function persistLearningSnapshot(
   storage: LearnerStoragePort,
   record: LearnerSaveRecord,

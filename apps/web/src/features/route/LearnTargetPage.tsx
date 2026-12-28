@@ -92,17 +92,6 @@ export function LearnTargetPage() {
     );
   }
 
-  if (!state.record.learningSnapshot) {
-    return (
-      <main className="shell">
-        <p className="meta">{t('route.preparing')}</p>
-        <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
-          {t('route.backRoute')}
-        </Link>
-      </main>
-    );
-  }
-
   const isSort =
     step.kind === WireframeRouteKind.ParagraphOrder ||
     step.kind === WireframeRouteKind.SentenceOrder;

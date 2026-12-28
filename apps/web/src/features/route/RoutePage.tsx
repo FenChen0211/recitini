@@ -1,11 +1,7 @@
-import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
-import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import { initialLearningSnapshot } from './learning-snapshot.js';
-import { persistLearningSnapshot, routeInitOperationId } from './persist-learning.js';
 import { completedCount, firstIncompleteTargetId } from './route-progress.js';
 import { useArticleLearning } from './use-article-learning.js';
 import { WireframeRouteKind } from './wireframe-route.js';
@@ -14,7 +10,6 @@ export function RoutePage() {
   const { articleId } = useParams<{ articleId: string }>();
   const [searchParams] = useSearchParams();
   const contentVersion = searchParams.get('cv') ?? undefined;
-  const storage = useLearnerStorage();
   const { t, language } = useUiLanguage();
   const langSearch = withUiLanguageSearch(
     contentVersion ? `?cv=${encodeURIComponent(contentVersion)}` : '',
@@ -22,30 +17,7 @@ export function RoutePage() {
   );
   const learnSearch = () => langSearch;
 
-  const { loading, failed, state, reload } = useArticleLearning(articleId, contentVersion);
-
-  useEffect(() => {
-    if (!state || state.record.learningSnapshot) {
-      return;
-    }
-    const lifecycle = { active: true };
-    const snapshot = initialLearningSnapshot(state.article, state.record.progressVersion);
-    void persistLearningSnapshot(
-      storage,
-      state.record,
-      snapshot,
-      routeInitOperationId(state.article.id),
-    )
-      .then(() => {
-        if (lifecycle.active) {
-          reload();
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      lifecycle.active = false;
-    };
-  }, [state, storage, reload]);
+  const { loading, failed, state } = useArticleLearning(articleId, contentVersion);
 
   if (loading) {
     return (
@@ -62,14 +34,6 @@ export function RoutePage() {
         <Link className="button" to={{ pathname: '/', search: langSearch }}>
           {t('article.back')}
         </Link>
-      </main>
-    );
-  }
-
-  if (!state.record.learningSnapshot) {
-    return (
-      <main className="shell">
-        <p className="meta">{t('route.preparing')}</p>
       </main>
     );
   }
