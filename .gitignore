@@ -1,0 +1,22 @@
+node_modules/
+dist/
+build/
+coverage/
+*.local
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+!.env.example
+.vite/
+*.tsbuildinfo
+.turbo/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local data (self-hosted and preview must stay out of git)
+*.sqlite
+*.sqlite3
+backups/

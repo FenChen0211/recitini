@@ -22,7 +22,7 @@ We've all been there with classical Chinese poetry and prose, speeches in Englis
 - **Learn in four steps.**
   1. **Order the paragraphs.** Put the shuffled paragraphs back in order to get a feel for the structure of the passage.
   2. **Order the sentences.** Rebuild each paragraph and practice how one sentence leads into the next.
-  3. **Fill in the blanks.** Recitini favors key phrases, main verbs and transitions over common words like 的, 地, 得, *the* and *is*.
+  3. **Fill in the blanks.** Recitini favors key phrases, main verbs and transitions over common words like 的, 地, 得, _the_ and _is_.
   4. **Recall the whole paragraph.** As you get more comfortable, the cues gradually disappear until you can recite the paragraph from memory.
 
 - **Spend more time on the parts that trip you up.**  
