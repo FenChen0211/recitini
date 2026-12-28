@@ -71,7 +71,13 @@ export function isOrderCorrect(
   if (cards.length !== canonicalIds.length) {
     return false;
   }
-  return cards.every((card, index) => card.id === canonicalIds[index]);
+  // IDs establish which cards belong to the exercise. Only their text is visible.
+  const remaining = new Map(cards.map((card) => [card.id, card.text]));
+  if (remaining.size !== cards.length) return false;
+  return canonicalIds.every((id, index) => {
+    const expected = remaining.get(id);
+    return expected !== undefined && expected === cards[index]?.text && remaining.delete(id);
+  });
 }
 
 export function moveCard(cards: readonly SortCard[], index: number, direction: -1 | 1): SortCard[] {
