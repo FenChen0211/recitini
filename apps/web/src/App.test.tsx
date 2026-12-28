@@ -21,5 +21,4 @@ describe('App (A1 library shell)', () => {
     expect(openP2.getAttribute('href')).toContain('paragraph=p2');
     expect(openP2.getAttribute('href')).toContain('lang=en');
   });
-
 });
