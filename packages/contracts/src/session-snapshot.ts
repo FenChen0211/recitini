@@ -1,0 +1,47 @@
+import type {
+  ContentVersion,
+  LocalCalendarDay,
+  ProgressVersion,
+  QuestionInstanceId,
+  TargetId,
+  TextDocumentId,
+} from './ids.js';
+import type { PracticeMode, LearningStage, PracticePlan } from './practice.js';
+import type {
+  BlankFirstResult,
+  QuestionFeedback,
+  QuestionSpec,
+  QuestionSubmission,
+} from './questions.js';
+
+export interface BlankDraftState {
+  readonly blankId: string;
+  readonly text: string;
+  readonly revealed: boolean;
+  readonly firstResult?: BlankFirstResult;
+}
+
+export interface TargetDraftState {
+  readonly questionInstanceId: QuestionInstanceId;
+  readonly submission?: QuestionSubmission;
+  readonly blankDrafts?: readonly BlankDraftState[];
+  readonly consecutiveHints: number;
+  readonly feedback?: QuestionFeedback;
+}
+
+export interface SessionSnapshot {
+  readonly articleId: TextDocumentId;
+  readonly contentVersion: ContentVersion;
+  readonly mode: PracticeMode;
+  readonly stage: LearningStage;
+  readonly plan: PracticePlan;
+  readonly queuePosition: number;
+  readonly currentTargetId: TargetId;
+  readonly hintLevel: number;
+  readonly activeQuestion?: QuestionSpec;
+  readonly targetDrafts: Readonly<Record<TargetId, TargetDraftState>>;
+  readonly completedTargetIds: readonly TargetId[];
+  readonly progressVersion: ProgressVersion;
+  readonly pausedAtUtc?: string;
+  readonly localCalendarDay: LocalCalendarDay;
+}
