@@ -1,9 +1,4 @@
-import type {
-  ContentVersion,
-  IsoUtcInstant,
-  LocalCalendarDay,
-  ParagraphId,
-} from './ids.js';
+import type { ContentVersion, IsoUtcInstant, LocalCalendarDay, ParagraphId } from './ids.js';
 import type { GradeBucket, RecallFinalOutcome } from './recall.js';
 
 export type ReviewTier = 1 | 2 | 3 | 4 | 5;

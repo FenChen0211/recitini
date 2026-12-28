@@ -60,8 +60,7 @@ export const StorageConflictCode = {
   PayloadMismatch: 'payload_mismatch',
 } as const;
 
-export type StorageConflictCode =
-  (typeof StorageConflictCode)[keyof typeof StorageConflictCode];
+export type StorageConflictCode = (typeof StorageConflictCode)[keyof typeof StorageConflictCode];
 
 export interface StorageWriteAck {
   readonly progressVersion: ProgressVersion;
@@ -103,10 +102,7 @@ export interface PersistLearnerRecordCommand {
   readonly record: LearnerSaveRecord;
 }
 
-export type StorageCommand =
-  | SaveDraftCommand
-  | CommitRecallCommand
-  | PersistLearnerRecordCommand;
+export type StorageCommand = SaveDraftCommand | CommitRecallCommand | PersistLearnerRecordCommand;
 
 /**
  * Cross-build storage port implemented by HTTP client, IndexedDB, and in-memory
@@ -119,5 +115,8 @@ export interface LearnerStoragePort {
     contentVersion: ContentVersion,
   ): Promise<LearnerSaveRecord | null>;
   execute(command: StorageCommand): Promise<StorageResult<StorageWriteAck>>;
-  deleteArticle(articleId: TextDocumentId, progressVersion: ProgressVersion): Promise<StorageResult<void>>;
+  deleteArticle(
+    articleId: TextDocumentId,
+    progressVersion: ProgressVersion,
+  ): Promise<StorageResult<void>>;
 }
