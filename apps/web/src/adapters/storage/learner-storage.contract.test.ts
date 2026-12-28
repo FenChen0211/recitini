@@ -1,6 +1,8 @@
 import 'fake-indexeddb/auto';
 
 import {
+  LearningStage,
+  PracticeMode,
   RecallFinalOutcome,
   RecallGradingMode,
   StorageConflictCode,
@@ -249,6 +251,106 @@ describe.each(adapters)('LearnerStoragePort ($name)', ({ create }) => {
     expect(await storage.listArticles()).toHaveLength(0);
     expect(await storage.loadRecord(FIXTURE_ARTICLE.id, 'cv-v1')).toBeNull();
     expect(await storage.loadRecord(FIXTURE_ARTICLE.id, 'cv-v2')).toBeNull();
+  });
+
+  it('deletes all content versions when only the canonical record matches progress', async () => {
+    const storage = create();
+    const articleV1 = { ...FIXTURE_ARTICLE, contentVersion: 'cv-v1' as const };
+    const articleV2 = { ...FIXTURE_ARTICLE, contentVersion: 'cv-v2' as const };
+    const recordV1 = createEmptyLearnerRecord(articleV1, 'gen-canonical-del', 'pv-0');
+    const recordV2 = createEmptyLearnerRecord(articleV2, 'gen-canonical-del', 'pv-0');
+
+    let v2Progress: string | undefined;
+    for (const entry of [
+      { operationId: 'op-can-a', record: recordV1 },
+      { operationId: 'op-can-b', record: recordV2 },
+    ]) {
+      const saved = await storage.execute({
+        kind: 'persist_record',
+        operationId: entry.operationId,
+        instanceGeneration: entry.record.instanceGeneration,
+        progressVersion: entry.record.progressVersion,
+        record: entry.record,
+      });
+      if (!saved.ok) {
+        throw new Error('setup failed');
+      }
+      if (entry.record.article.contentVersion === 'cv-v2') {
+        v2Progress = saved.value.progressVersion;
+      }
+    }
+    if (!v2Progress) {
+      throw new Error('setup failed');
+    }
+
+    const draftOnV2 = await storage.execute({
+      kind: 'save_draft',
+      operationId: 'op-can-draft',
+      instanceGeneration: recordV2.instanceGeneration,
+      progressVersion: v2Progress,
+      snapshot: {
+        ...createStageSixHalfDraftSnapshot(v2Progress),
+        contentVersion: 'cv-v2',
+      },
+    });
+    if (!draftOnV2.ok) {
+      throw new Error('draft setup failed');
+    }
+
+    const removed = await storage.deleteArticle(
+      FIXTURE_ARTICLE.id,
+      draftOnV2.value.progressVersion,
+    );
+    expect(removed.ok).toBe(true);
+    expect(await storage.listArticles()).toHaveLength(0);
+  });
+
+  it('stores focus drafts separately from the guided learning snapshot', async () => {
+    const storage = create();
+    const initial = createInitialRecord();
+    const persisted = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-focus-base',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: initial.progressVersion,
+      record: initial,
+    });
+    if (!persisted.ok) {
+      throw new Error('setup failed');
+    }
+
+    const guided = createStageSixHalfDraftSnapshot(persisted.value.progressVersion);
+    const guidedSave = await storage.execute({
+      kind: 'save_draft',
+      operationId: 'op-guided',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: persisted.value.progressVersion,
+      snapshot: guided,
+    });
+    if (!guidedSave.ok) {
+      throw new Error('guided draft failed');
+    }
+
+    const focusSnapshot = {
+      ...guided,
+      mode: PracticeMode.Focus,
+      stage: LearningStage.Cloze,
+      progressVersion: guidedSave.value.progressVersion,
+      queuePosition: 99,
+    };
+    const focusSave = await storage.execute({
+      kind: 'save_draft',
+      operationId: 'op-focus',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: guidedSave.value.progressVersion,
+      snapshot: focusSnapshot,
+    });
+    expect(focusSave.ok).toBe(true);
+
+    const reloaded = await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion);
+    expect(reloaded?.learningSnapshot?.queuePosition).toBe(5);
+    expect(reloaded?.focusSnapshot?.queuePosition).toBe(99);
+    expect(reloaded?.focusSnapshot?.mode).toBe(PracticeMode.Focus);
   });
 });
 

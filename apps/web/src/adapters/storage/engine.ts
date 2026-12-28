@@ -1,4 +1,5 @@
 import {
+  PracticeMode,
   StorageConflictCode,
   type ContentVersion,
   type LearnerSaveRecord,
@@ -7,6 +8,7 @@ import {
   type ProgressVersion,
   type StorageCommand,
   type StorageResult,
+  type SessionSnapshot,
   type StorageWriteAck,
   type TextDocumentId,
 } from '@recitini/contracts';
@@ -41,6 +43,31 @@ function commandFingerprint(command: StorageCommand): string {
 
 function articleLockKey(articleId: TextDocumentId): string {
   return `article:${articleId}`;
+}
+
+function pickCanonicalRecord(records: readonly LearnerSaveRecord[]): LearnerSaveRecord {
+  return records.reduce((best, record) =>
+    record.article.contentVersion.localeCompare(best.article.contentVersion) > 0 ? record : best,
+  );
+}
+
+function applyDraftSnapshot(
+  existing: LearnerSaveRecord,
+  snapshot: SessionSnapshot,
+  progressVersion: ProgressVersion,
+): LearnerSaveRecord {
+  if (snapshot.mode === PracticeMode.Focus) {
+    return {
+      ...existing,
+      focusSnapshot: snapshot,
+      progressVersion,
+    };
+  }
+  return {
+    ...existing,
+    learningSnapshot: snapshot,
+    progressVersion,
+  };
 }
 
 function toSummary(record: LearnerSaveRecord): LibraryArticleSummary {
@@ -148,14 +175,14 @@ export class LearnerStorageEngine implements LearnerStoragePort {
         records.push(record);
       }
 
-      const stale = records.find((record) => record.progressVersion !== progressVersion);
-      if (stale) {
+      const canonical = pickCanonicalRecord(records);
+      if (canonical.progressVersion !== progressVersion) {
         return {
           ok: false,
           conflict: {
             code: StorageConflictCode.StaleProgress,
             message: 'Progress version mismatch.',
-            serverProgressVersion: stale.progressVersion,
+            serverProgressVersion: canonical.progressVersion,
           },
         };
       }
@@ -169,7 +196,7 @@ export class LearnerStorageEngine implements LearnerStoragePort {
     command: Extract<StorageCommand, { kind: 'persist_record' }>,
   ): Promise<StorageResult<StorageWriteAck>> {
     const key = recordStorageKey(command.record.article.id, command.record.article.contentVersion);
-    return this.backend.runExclusive(key, async () => {
+    return this.backend.runExclusive(articleLockKey(command.record.article.id), async () => {
       const racedOp = await this.backend.getOperation(command.operationId);
       if (racedOp) {
         return resolveIdempotentAck(command, racedOp);
@@ -222,7 +249,7 @@ export class LearnerStorageEngine implements LearnerStoragePort {
     command: Extract<StorageCommand, { kind: 'save_draft' }>,
   ): Promise<StorageResult<StorageWriteAck>> {
     const key = recordStorageKey(command.snapshot.articleId, command.snapshot.contentVersion);
-    return this.backend.runExclusive(key, async () => {
+    return this.backend.runExclusive(articleLockKey(command.snapshot.articleId), async () => {
       const racedOp = await this.backend.getOperation(command.operationId);
       if (racedOp) {
         return resolveIdempotentAck(command, racedOp);
@@ -259,11 +286,7 @@ export class LearnerStorageEngine implements LearnerStoragePort {
       }
 
       const savedVersion = nextProgressVersion(existing.progressVersion);
-      const saved: LearnerSaveRecord = {
-        ...existing,
-        learningSnapshot: command.snapshot,
-        progressVersion: savedVersion,
-      };
+      const saved = applyDraftSnapshot(existing, command.snapshot, savedVersion);
       return this.commitSuccess(command, key, saved, savedVersion);
     });
   }
@@ -272,7 +295,7 @@ export class LearnerStorageEngine implements LearnerStoragePort {
     command: Extract<StorageCommand, { kind: 'commit_recall' }>,
   ): Promise<StorageResult<StorageWriteAck>> {
     const key = recordStorageKey(command.result.articleId, command.result.contentVersion);
-    return this.backend.runExclusive(key, async () => {
+    return this.backend.runExclusive(articleLockKey(command.result.articleId), async () => {
       const racedOp = await this.backend.getOperation(command.operationId);
       if (racedOp) {
         return resolveIdempotentAck(command, racedOp);
