@@ -91,4 +91,66 @@ describe('App (A1 library shell)', () => {
     expect(readImportDraft()?.bodyText).toBe('second');
     expect(screen.getByLabelText('Body')).toHaveValue('second');
   });
+
+  it('shares a pending save when Back and Preview reopen the unchanged draft', async () => {
+    writeImportDraft({ title: 'Only once', bodyText: 'first', bodyLanguage: 'en' });
+    window.history.pushState({}, '', '/import?lang=en');
+    const storage = createMemoryLearnerStorage();
+    const execute = storage.execute.bind(storage);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const writes = vi.spyOn(storage, 'execute').mockImplementation(async (command) => {
+      await pending;
+      return execute(command);
+    });
+    render(<App storage={storage} />);
+    fireEvent.click(screen.getByText('Preview segmentation'));
+    fireEvent.click(await screen.findByText('Confirm save'));
+    act(() => {
+      window.history.back();
+    });
+    fireEvent.click(await screen.findByText('Preview segmentation'));
+    await screen.findByText('Segmentation preview');
+    const confirm = screen.getByRole('button', { name: /saving|confirm save/i });
+    fireEvent.click(confirm);
+    expect(writes).toHaveBeenCalledTimes(1);
+    expect(confirm).toBeDisabled();
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    await screen.findByRole('link', { name: 'Only once' });
+    expect(await storage.listArticles()).toHaveLength(1);
+    expect(readImportDraft()).toBeNull();
+  });
+
+  it('retries the same command after a lost save acknowledgement', async () => {
+    writeImportDraft({ title: 'Retry me', bodyText: 'first', bodyLanguage: 'en' });
+    window.history.pushState({}, '', '/import/preview?lang=en');
+    const storage = createMemoryLearnerStorage();
+    const execute = storage.execute.bind(storage);
+    const writes = vi
+      .spyOn(storage, 'execute')
+      .mockImplementation(execute)
+      .mockImplementationOnce(async (command) => {
+        await execute(command);
+        throw new Error('lost acknowledgement');
+      });
+    render(<App storage={storage} />);
+    fireEvent.click(screen.getByText('Confirm save'));
+    await screen.findByText(/Save failed/);
+    await waitFor(() => {
+      expect(screen.getByText('Confirm save')).toBeEnabled();
+    });
+    fireEvent.click(screen.getByText('Confirm save'));
+    await waitFor(() => {
+      expect(writes).toHaveBeenCalledTimes(2);
+    });
+    expect(writes.mock.calls[1]?.[0].operationId).toEqual(writes.mock.calls[0]?.[0].operationId);
+    await screen.findByText('Your library');
+    expect(await storage.listArticles()).toHaveLength(1);
+    expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+  });
 });

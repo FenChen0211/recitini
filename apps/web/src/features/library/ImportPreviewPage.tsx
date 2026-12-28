@@ -1,5 +1,4 @@
-import { createEmptyLearnerRecord } from '@recitini/contracts';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLearnerStorage } from '../../app/StorageContext.js';
@@ -15,22 +14,20 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
   const navigate = useNavigate();
   const storage = useLearnerStorage();
   const langSearch = withUiLanguageSearch(location.search, language);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const saveAttemptRef = useRef(0);
-
-  // Browser Back can leave the preview even while the edit link is disabled.
-  useLayoutEffect(
-    () => () => {
-      saveAttemptRef.current += 1;
-    },
-    [],
-  );
+  const saving = session.phase === 'saving' || session.phase === 'saved';
+  // Only the active preview may navigate after a successful write.
+  useEffect(() => {
+    if (session.phase === 'saved') {
+      session.clear();
+      void navigate({ pathname: '/', search: langSearch }, { replace: true });
+    }
+  }, [session, navigate, langSearch]);
 
   const article = useMemo(() => {
     if (!draft?.bodyText.trim()) {
       return null;
     }
+    if (session.article) return session.article;
     const articleId = `article-${crypto.randomUUID()}`;
     return buildTextDocumentStub({
       id: articleId,
@@ -39,7 +36,7 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
       bodyLanguage: draft.bodyLanguage,
       bodyText: draft.bodyText,
     });
-  }, [draft, t]);
+  }, [draft, t, session.article]);
 
   if (!draft || !article) {
     return (
@@ -79,7 +76,7 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
         ))}
       </section>
 
-      {error ? <p className="error">{error}</p> : null}
+      {session.phase === 'failed' ? <p className="error">{t('preview.failed')}</p> : null}
 
       <div className="row">
         <button
@@ -87,37 +84,7 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
           type="button"
           disabled={saving}
           onClick={() => {
-            void (async () => {
-              const attempt = saveAttemptRef.current + 1;
-              saveAttemptRef.current = attempt;
-              setSaving(true);
-              setError(null);
-              try {
-                const instanceGeneration = `gen-${crypto.randomUUID()}`;
-                const record = createEmptyLearnerRecord(article, instanceGeneration, 'pv-0');
-                const operationId = `op-import-${crypto.randomUUID()}`;
-                const result = await storage.execute({
-                  kind: 'persist_record',
-                  operationId,
-                  instanceGeneration,
-                  progressVersion: record.progressVersion,
-                  record,
-                });
-                if (attempt !== saveAttemptRef.current) return;
-                if (!result.ok) {
-                  setError(t('preview.failed'));
-                  return;
-                }
-                session.clear();
-                void navigate({ pathname: '/', search: langSearch });
-              } catch {
-                setError(t('preview.failed'));
-              } finally {
-                if (attempt === saveAttemptRef.current) {
-                  setSaving(false);
-                }
-              }
-            })();
+            void session.save(storage, article);
           }}
         >
           {saving ? t('preview.saving') : t('preview.confirm')}

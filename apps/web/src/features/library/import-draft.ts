@@ -1,3 +1,9 @@
+import {
+  createEmptyLearnerRecord,
+  type LearnerStoragePort,
+  type PersistLearnerRecordCommand,
+  type TextDocument,
+} from '@recitini/contracts';
 import { useState } from 'react';
 
 const STORAGE_KEY = 'recitini-import-draft-v1';
@@ -48,16 +54,52 @@ export function clearImportDraft(): void {
 export function useImportDraft() {
   const [draft, setDraft] = useState(readImportDraft);
   const [unsaved, setUnsaved] = useState(false);
+  // Keep the exact payload for retries, even if the preview unmounts.
+  const [attempt, setAttempt] = useState<{
+    command: PersistLearnerRecordCommand;
+    phase: 'saving' | 'failed' | 'saved';
+  } | null>(null);
+  const phase = attempt?.phase ?? 'idle';
+
+  async function save(storage: LearnerStoragePort, article: TextDocument) {
+    if (phase === 'saving' || phase === 'saved') return;
+    let command = attempt?.command;
+    if (!command) {
+      const instanceGeneration = 'gen-' + crypto.randomUUID();
+      const record = createEmptyLearnerRecord(article, instanceGeneration, 'pv-0');
+      command = {
+        kind: 'persist_record',
+        operationId: 'op-import-' + crypto.randomUUID(),
+        instanceGeneration,
+        progressVersion: record.progressVersion,
+        record,
+      };
+    }
+    setAttempt({ command, phase: 'saving' });
+    let ok = false;
+    try {
+      ok = (await storage.execute(command)).ok;
+    } catch {
+      // A retry must replay the same command if the acknowledgement was lost.
+    }
+    // An edit or a new submission supersedes this attempt.
+    setAttempt((active) =>
+      active?.command === command ? { ...active, phase: ok ? 'saved' : 'failed' } : active,
+    );
+  }
+
   function update(next: ImportDraft) {
+    setAttempt(null);
     setDraft(next);
     setUnsaved(!writeImportDraft(next));
   }
   function clear() {
+    setAttempt(null);
     clearImportDraft();
     setDraft(null);
     setUnsaved(false);
   }
-  return { draft, unsaved, update, clear };
+  return { draft, unsaved, update, clear, phase, save, article: attempt?.command.record.article };
 }
 
 export type DraftSession = ReturnType<typeof useImportDraft>;
