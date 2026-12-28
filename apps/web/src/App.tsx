@@ -11,7 +11,7 @@ import './App.css';
 
 export function App({ storage }: { storage?: LearnerStoragePort }) {
   return (
-    <AppProviders storage={storage}>
+    <AppProviders {...(storage ? { storage } : {})}>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/import" element={<ImportPage />} />

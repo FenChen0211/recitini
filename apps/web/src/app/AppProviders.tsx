@@ -12,10 +12,11 @@ export function AppProviders({
   children: ReactNode;
   storage?: LearnerStoragePort;
 }) {
+  const storageProps = storage ? { storage } : {};
   return (
     <BrowserRouter>
       <UiLanguageProvider>
-        <StorageProvider storage={storage}>{children}</StorageProvider>
+        <StorageProvider {...storageProps}>{children}</StorageProvider>
       </UiLanguageProvider>
     </BrowserRouter>
   );
