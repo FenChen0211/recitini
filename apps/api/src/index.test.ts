@@ -4,6 +4,6 @@ import { CONTRACTS_VERSION } from '@recitini/contracts';
 
 describe('@recitini/api', () => {
   it('can read shared contracts', () => {
-    expect(CONTRACTS_VERSION).toBe('0.0.0');
+    expect(CONTRACTS_VERSION).toBe('0.1.0');
   });
 });
