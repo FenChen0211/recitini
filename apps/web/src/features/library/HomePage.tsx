@@ -5,6 +5,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
+import {
+  resolveContinueLearning,
+  type ContinueLearningTarget,
+} from '../route/resolve-continue-learning.js';
 import { DEMO_EN_DOCUMENT, DEMO_ZH_DOCUMENT } from './demo-articles.js';
 
 export function HomePage() {
@@ -14,6 +18,7 @@ export function HomePage() {
   const [articles, setArticles] = useState<readonly LibraryArticleSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [continueLearning, setContinueLearning] = useState<ContinueLearningTarget | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -31,6 +36,21 @@ export function HomePage() {
       });
     return () => {
       active = false;
+    };
+  }, [storage, attempt]);
+
+  useEffect(() => {
+    const lifecycle = { active: true };
+    setContinueLearning(null);
+    void resolveContinueLearning(storage)
+      .then((target) => {
+        if (lifecycle.active) {
+          setContinueLearning(target);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      lifecycle.active = false;
     };
   }, [storage, attempt]);
 
@@ -72,6 +92,31 @@ export function HomePage() {
       </header>
 
       <h1>{t('home.title')}</h1>
+
+      {continueLearning ? (
+        <section className="panel">
+          <h2>{t('home.continueLearning')}</h2>
+          <p className="lede">
+            {t('home.continueMeta', {
+              step: continueLearning.step,
+              total: continueLearning.total,
+              title: continueLearning.title,
+            })}
+          </p>
+          <Link
+            className="button"
+            to={{
+              pathname: `/articles/${continueLearning.articleId}/learn`,
+              search: withUiLanguageSearch(
+                `?cv=${encodeURIComponent(continueLearning.contentVersion)}`,
+                language,
+              ),
+            }}
+          >
+            {t('home.continueLearning')}
+          </Link>
+        </section>
+      ) : null}
 
       <section className="panel">
         <h2>{t('home.demoBadge')}</h2>

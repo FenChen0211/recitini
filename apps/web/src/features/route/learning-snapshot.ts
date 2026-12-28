@@ -1,0 +1,130 @@
+import {
+  LearningStage,
+  PracticeMode,
+  QuestionType,
+  createEmptyLearnerRecord,
+  type LearnerSaveRecord,
+  type ProgressVersion,
+  type SessionSnapshot,
+  type TargetId,
+  type TextDocument,
+} from '@recitini/contracts';
+
+import {
+  addCompletedTarget,
+  firstIncompleteTargetId,
+  queueIndexForTargetIds,
+  uniqueCompletedTargets,
+} from './route-progress.js';
+import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.js';
+
+const PLAN_VERSION = 'wireframe-route-v1';
+
+function localCalendarDay(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function routePlanForArticle(article: TextDocument): WireframeRoutePlan {
+  return buildWireframeRoute(article);
+}
+
+export function initialLearningSnapshot(
+  article: TextDocument,
+  progressVersion: ProgressVersion,
+): SessionSnapshot {
+  const plan = routePlanForArticle(article);
+  const firstTarget = plan.orderedTargetIds[0];
+  if (!firstTarget) {
+    throw new Error('Route has no targets');
+  }
+  return {
+    articleId: article.id,
+    contentVersion: article.contentVersion,
+    mode: PracticeMode.Guided,
+    stage: LearningStage.ParagraphOrder,
+    plan: {
+      planVersion: PLAN_VERSION,
+      firstTimeSetup: 'completed',
+      mode: PracticeMode.Guided,
+      stage: LearningStage.ParagraphOrder,
+      scopeParagraphIds: article.paragraphs.map((p) => p.id),
+      budget: { budgetSeconds: null, usedSeconds: 0 },
+      perTypeEstimates: [
+        { questionType: QuestionType.ParagraphOrder, estimatedSeconds: 30 },
+        { questionType: QuestionType.SentenceOrder, estimatedSeconds: 30 },
+      ],
+      orderedTargetIds: plan.orderedTargetIds,
+      route: plan.route,
+      expectedQuestionCount: plan.orderedTargetIds.length,
+      expectedTotalSeconds: plan.orderedTargetIds.length * 30,
+      firstQuestionMayExceedBudget: true,
+      localCalendarDay: localCalendarDay(),
+    },
+    queuePosition: 0,
+    currentTargetId: firstTarget,
+    hintLevel: 0,
+    targetDrafts: {},
+    completedTargetIds: [],
+    progressVersion,
+    localCalendarDay: localCalendarDay(),
+  };
+}
+
+export function snapshotFromRecord(
+  record: LearnerSaveRecord,
+  article: TextDocument,
+): SessionSnapshot {
+  if (record.learningSnapshot?.contentVersion === article.contentVersion) {
+    return {
+      ...record.learningSnapshot,
+      completedTargetIds: uniqueCompletedTargets(record.learningSnapshot.completedTargetIds),
+    };
+  }
+  return initialLearningSnapshot(article, record.progressVersion);
+}
+
+export function ensureLearnerRecord(
+  article: TextDocument,
+  existing: LearnerSaveRecord | null,
+): LearnerSaveRecord {
+  if (existing?.article.contentVersion === article.contentVersion) {
+    return existing;
+  }
+  return createEmptyLearnerRecord(article, `gen-${article.id}`, 'pv-0');
+}
+
+export function updateSnapshotTarget(
+  snapshot: SessionSnapshot,
+  targetId: TargetId,
+): SessionSnapshot {
+  const index = queueIndexForTargetIds(snapshot.plan.orderedTargetIds, targetId);
+  const node = snapshot.plan.route.find((item) => item.targetId === targetId);
+  return {
+    ...snapshot,
+    queuePosition: index,
+    currentTargetId: targetId,
+    stage: node?.stage ?? snapshot.stage,
+  };
+}
+
+export function completeSnapshotTarget(
+  snapshot: SessionSnapshot,
+  targetId: TargetId,
+): SessionSnapshot {
+  const planShape = {
+    steps: [],
+    route: snapshot.plan.route,
+    orderedTargetIds: snapshot.plan.orderedTargetIds,
+  };
+  const completedTargetIds = addCompletedTarget(snapshot.completedTargetIds, targetId);
+  const next = firstIncompleteTargetId(planShape, completedTargetIds) ?? targetId;
+  const nextIndex = queueIndexForTargetIds(snapshot.plan.orderedTargetIds, next);
+  const node = snapshot.plan.route.find((item) => item.targetId === next);
+  return {
+    ...snapshot,
+    completedTargetIds,
+    currentTargetId: next,
+    queuePosition: nextIndex,
+    stage: node?.stage ?? snapshot.stage,
+  };
+}
