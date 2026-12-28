@@ -1,9 +1,17 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { RecallFinalOutcome, type SessionSnapshot, type TargetDraftState } from '@recitini/contracts';
+
+import { ClozeExercise } from '../practice/ClozeExercise.js';
+import { RecallExercise } from '../practice/RecallExercise.js';
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
+import { buildWireframeClozeBlanks } from '../../session/cloze-wireframe.js';
+import { commitRecallAndCompleteTarget } from '../../session/complete-recall-step.js';
+import { buildRecallRoundResult } from '../../session/recall-wireframe.js';
+import { mergeTargetDraft } from './learning-snapshot.js';
 import { createLearningSave } from './persist-learning.js';
 import {
   isOrderCorrect,
@@ -75,6 +83,7 @@ export function LearnTargetPage() {
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
 
   const displayCards = cards ?? initialCards;
 
@@ -101,12 +110,13 @@ export function LearnTargetPage() {
     step.kind === WireframeRouteKind.ParagraphOrder ||
     step.kind === WireframeRouteKind.SentenceOrder;
 
-  async function finishStep() {
+  async function finishStep(snapshotOverride?: SessionSnapshot) {
     if (!state || !targetId || saving) return;
     const activeExercise = exercise.current;
+    const snapshot = snapshotOverride ?? state.snapshot;
     saveRef.current ??= createLearningSave(
       state.record,
-      state.snapshot,
+      snapshot,
       targetId,
       new Date().toISOString(),
     );
@@ -124,20 +134,138 @@ export function LearnTargetPage() {
     }
   }
 
-  if (!isSort) {
+  const isCloze = step.kind === WireframeRouteKind.ClozeStub && step.paragraphId;
+  const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
+
+  const clozeReady =
+    isCloze && state && targetId && step.paragraphId
+      ? buildWireframeClozeBlanks(state.article, step.paragraphId, targetId).every((blank) =>
+          clozeDraft?.blankDrafts?.some(
+            (item) => item.blankId === blank.blankId && item.firstResult,
+          ),
+        )
+      : false;
+
+  if (isCloze && step.paragraphId) {
     return (
       <main className="shell">
-        <p className="eyebrow">{t('route.title')}</p>
+        <p className="eyebrow">
+          {t('route.stepLabel', { n: step.stepNumber, total: state.routePlan.steps.length })}
+        </p>
         <h1>{t(step.labelKey, step.labelParams)}</h1>
-        <p className="lede">{t('route.placeholderA3')}</p>
+        <ClozeExercise
+          article={state.article}
+          paragraphId={step.paragraphId}
+          targetId={targetId}
+          {...(state.snapshot.targetDrafts[targetId]
+            ? { initialDraft: state.snapshot.targetDrafts[targetId] }
+            : {})}
+          disabled={saving}
+          onDraftChange={setClozeDraft}
+        />
+        {message ? <p role="alert">{message}</p> : null}
         <div className="row">
+          <button
+            type="button"
+            className="button"
+            disabled={saving || !clozeReady}
+            onClick={() => {
+              if (!clozeDraft) {
+                return;
+              }
+              const merged = mergeTargetDraft(state.snapshot, targetId, clozeDraft);
+              void finishStep(merged);
+            }}
+          >
+            {saving ? t('route.saving') : t('practice.completeStep')}
+          </button>
           <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
             {t('route.skipNoProgress')}
           </Link>
-          <Link className="button" to={{ pathname: '/', search: langSearch }}>
-            {t('article.back')}
-          </Link>
         </div>
+      </main>
+    );
+  }
+
+  if (isRecall && step.paragraphId) {
+    const paragraphId = step.paragraphId;
+    const startedAt = new Date().toISOString();
+    return (
+      <main className="shell">
+        <p className="eyebrow">
+          {t('route.stepLabel', { n: step.stepNumber, total: state.routePlan.steps.length })}
+        </p>
+        <h1>{t(step.labelKey, step.labelParams)}</h1>
+        <RecallExercise
+          article={state.article}
+          paragraphId={paragraphId}
+          disabled={saving}
+          onForgotConfirmed={(roundId) => {
+            const result = buildRecallRoundResult({
+              roundId,
+              article: state.article,
+              paragraphId,
+              localCalendarDay: startedAt.slice(0, 10),
+              startedAtUtc: startedAt,
+              firstActionAtUtc: startedAt,
+              hintsUsed: false,
+              finalOutcome: RecallFinalOutcome.Forgot,
+            });
+            void (async () => {
+              setSaving(true);
+              try {
+                await commitRecallAndCompleteTarget(
+                  storage,
+                  state.record,
+                  state.snapshot,
+                  targetId,
+                  result,
+                  startedAt,
+                );
+                void navigate({ pathname: routePath, search: langSearch });
+              } catch {
+                setMessage(t('route.saveFailed'));
+              } finally {
+                setSaving(false);
+              }
+            })();
+          }}
+          onSelfGraded={({ roundId, outcome, hintsUsed, firstSubmission }) => {
+            const result = buildRecallRoundResult({
+              roundId,
+              article: state.article,
+              paragraphId,
+              localCalendarDay: startedAt.slice(0, 10),
+              startedAtUtc: startedAt,
+              firstActionAtUtc: startedAt,
+              hintsUsed,
+              finalOutcome: outcome,
+              ...(firstSubmission !== undefined ? { firstSubmissionOutcome: firstSubmission } : {}),
+            });
+            void (async () => {
+              setSaving(true);
+              try {
+                await commitRecallAndCompleteTarget(
+                  storage,
+                  state.record,
+                  state.snapshot,
+                  targetId,
+                  result,
+                  startedAt,
+                );
+                void navigate({ pathname: routePath, search: langSearch });
+              } catch {
+                setMessage(t('route.saveFailed'));
+              } finally {
+                setSaving(false);
+              }
+            })();
+          }}
+        />
+        {message ? <p role="alert">{message}</p> : null}
+        <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
+          {t('route.skipNoProgress')}
+        </Link>
       </main>
     );
   }

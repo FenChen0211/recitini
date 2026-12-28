@@ -74,7 +74,34 @@ export type MessageKey =
   | 'route.saveFailed'
   | 'route.saving'
   | 'route.preparing'
-  | 'route.cardLabel';
+  | 'route.cardLabel'
+  | 'route.practiceBadge'
+  | 'article.showOriginal'
+  | 'article.hideOriginal'
+  | 'article.bodyHiddenNote'
+  | 'article.bodyVisibleNote'
+  | 'practice.completeStep'
+  | 'practice.clozeStubNote'
+  | 'practice.clozeEmpty'
+  | 'practice.clozeInput'
+  | 'practice.checkBlank'
+  | 'practice.firstCorrect'
+  | 'practice.firstIncorrect'
+  | 'practice.hint'
+  | 'practice.viewComparison'
+  | 'practice.comparisonNote'
+  | 'practice.recallStubNote'
+  | 'practice.recallMissing'
+  | 'practice.recallInput'
+  | 'practice.submitRecall'
+  | 'practice.forgot'
+  | 'practice.forgotConfirm'
+  | 'practice.keepTrying'
+  | 'practice.confirmForgot'
+  | 'practice.recallReview'
+  | 'practice.recallExact'
+  | 'practice.selfPass'
+  | 'practice.selfFail';
 
 const zh: Record<MessageKey, string> = {
   'home.language': '界面语言',
@@ -152,6 +179,33 @@ const zh: Record<MessageKey, string> = {
   'route.saving': '保存中…',
   'route.preparing': '正在准备学习进度…',
   'route.cardLabel': '卡片 {n}',
+  'route.practiceBadge': '练习',
+  'article.showOriginal': '查看原文',
+  'article.hideOriginal': '收起原文',
+  'article.bodyHiddenNote': '正文默认隐藏，避免误看。需要校对或导入时再展开。',
+  'article.bodyVisibleNote': '收起后约 30 分钟才可重新做独立回忆测试（线框提示）。',
+  'practice.completeStep': '完成本关',
+  'practice.clozeStubNote': '线框填空：每句挖一空，首答锁定；完整遮挡规则由 B2 接入。',
+  'practice.clozeEmpty': '本段暂无可练空位，请跳关。',
+  'practice.clozeInput': '填空 {n}',
+  'practice.checkBlank': '检查',
+  'practice.firstCorrect': '首次：正确',
+  'practice.firstIncorrect': '首次：错误',
+  'practice.hint': '提示（{count}）',
+  'practice.viewComparison': '查看对照',
+  'practice.comparisonNote': '对照已打开，本轮记为需要帮助。',
+  'practice.recallStubNote': '线框整段回忆：可输入、自评或确认「没想起来」。',
+  'practice.recallMissing': '找不到该段落。',
+  'practice.recallInput': '尽量背出本段',
+  'practice.submitRecall': '提交回忆',
+  'practice.forgot': '没想起来',
+  'practice.forgotConfirm': '确认后显示原文，并按线框规则安排复习。',
+  'practice.keepTrying': '继续尝试',
+  'practice.confirmForgot': '确认忘记',
+  'practice.recallReview': '对照你的输入',
+  'practice.recallExact': '与原文一致',
+  'practice.selfPass': '独立想起',
+  'practice.selfFail': '还需要练',
 };
 
 const en: Record<MessageKey, string> = {
@@ -233,6 +287,33 @@ const en: Record<MessageKey, string> = {
   'route.saving': 'Saving…',
   'route.preparing': 'Preparing your learning progress…',
   'route.cardLabel': 'Card {n}',
+  'route.practiceBadge': 'practice',
+  'article.showOriginal': 'Show original',
+  'article.hideOriginal': 'Hide original',
+  'article.bodyHiddenNote': 'Body text is hidden by default to avoid accidental peeks.',
+  'article.bodyVisibleNote': 'Wireframe note: independent recall restarts after hiding (~30 min).',
+  'practice.completeStep': 'Complete step',
+  'practice.clozeStubNote': 'Wireframe cloze: one blank per sentence; first attempt locks. B2 replaces rules.',
+  'practice.clozeEmpty': 'No blanks for this paragraph. Skip this step.',
+  'practice.clozeInput': 'Blank {n}',
+  'practice.checkBlank': 'Check',
+  'practice.firstCorrect': 'First try: correct',
+  'practice.firstIncorrect': 'First try: incorrect',
+  'practice.hint': 'Hint ({count})',
+  'practice.viewComparison': 'View comparison',
+  'practice.comparisonNote': 'Comparison shown; this round counts as needing help.',
+  'practice.recallStubNote': 'Wireframe recall: type, self-grade, or confirm you forgot.',
+  'practice.recallMissing': 'Paragraph not found.',
+  'practice.recallInput': 'Recall this paragraph',
+  'practice.submitRecall': 'Submit recall',
+  'practice.forgot': 'Cannot recall',
+  'practice.forgotConfirm': 'Shows the original text and schedules review (wireframe).',
+  'practice.keepTrying': 'Keep trying',
+  'practice.confirmForgot': 'Confirm forgot',
+  'practice.recallReview': 'Compare your attempt',
+  'practice.recallExact': 'Matches the original',
+  'practice.selfPass': 'Recalled independently',
+  'practice.selfFail': 'Needs more practice',
 };
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = { zh, en };

@@ -73,6 +73,16 @@ it('does not redirect after leaving a pending exercise save', async () => {
   expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(1);
 });
 
+it('hides article body until the learner shows the original', async () => {
+  await openDemo();
+  await follow('Skip (no completion)');
+  await follow('Article');
+  const showOriginal = await screen.findByRole('button', { name: 'Show original' });
+  expect(screen.queryByText(/Morning light slides/)).toBeNull();
+  fireEvent.click(showOriginal);
+  await screen.findByText(/Morning light slides/);
+});
+
 it('hides canonical answers on paragraph and sentence cards', async () => {
   await openDemo();
   expect(screen.queryAllByText(/^p\d+$/)).toHaveLength(0);

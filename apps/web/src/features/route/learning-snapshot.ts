@@ -6,6 +6,7 @@ import {
   type LearnerSaveRecord,
   type ProgressVersion,
   type SessionSnapshot,
+  type TargetDraftState,
   type TargetId,
   type TextDocument,
 } from '@recitini/contracts';
@@ -104,6 +105,20 @@ export function updateSnapshotTarget(
     queuePosition: index,
     currentTargetId: targetId,
     stage: node?.stage ?? snapshot.stage,
+  };
+}
+
+export function mergeTargetDraft(
+  snapshot: SessionSnapshot,
+  targetId: TargetId,
+  draft: TargetDraftState,
+): SessionSnapshot {
+  return {
+    ...snapshot,
+    targetDrafts: {
+      ...snapshot.targetDrafts,
+      [targetId]: draft,
+    },
   };
 }
 

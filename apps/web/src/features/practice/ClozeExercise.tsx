@@ -1,0 +1,166 @@
+import {
+  BlankFirstResult,
+  type BlankDraftState,
+  type TargetDraftState,
+  type TextDocument,
+} from '@recitini/contracts';
+import { useMemo, useState } from 'react';
+
+import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
+import {
+  buildWireframeClozeBlanks,
+  gradeClozeBlank,
+  type WireframeClozeBlank,
+} from '../../session/cloze-wireframe.js';
+
+function blankDraftRow(
+  blank: WireframeClozeBlank,
+  text: string,
+  revealed: boolean,
+  firstResults: Record<string, BlankFirstResult>,
+): BlankDraftState {
+  const firstResult = firstResults[blank.blankId];
+  return firstResult === undefined
+    ? { blankId: blank.blankId, text, revealed }
+    : { blankId: blank.blankId, text, revealed, firstResult };
+}
+
+export interface ClozeExerciseProps {
+  readonly article: TextDocument;
+  readonly paragraphId: string;
+  readonly targetId: string;
+  readonly initialDraft?: TargetDraftState;
+  readonly disabled?: boolean;
+  readonly onDraftChange: (draft: TargetDraftState) => void;
+}
+
+export function ClozeExercise({
+  article,
+  paragraphId,
+  targetId,
+  initialDraft,
+  disabled,
+  onDraftChange,
+}: ClozeExerciseProps) {
+  const { t } = useUiLanguage();
+  const blanks = useMemo(
+    () => buildWireframeClozeBlanks(article, paragraphId, targetId),
+    [article, paragraphId, targetId],
+  );
+
+  const [inputs, setInputs] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const blank of blanks) {
+      const saved = initialDraft?.blankDrafts?.find((item) => item.blankId === blank.blankId);
+      map[blank.blankId] = saved?.text ?? '';
+    }
+    return map;
+  });
+
+  const [firstResults, setFirstResults] = useState<Record<string, BlankFirstResult>>(() => {
+    const map: Record<string, BlankFirstResult> = {};
+    for (const blank of blanks) {
+      const saved = initialDraft?.blankDrafts?.find((item) => item.blankId === blank.blankId);
+      if (saved?.firstResult) {
+        map[blank.blankId] = saved.firstResult;
+      }
+    }
+    return map;
+  });
+
+  const [hints, setHints] = useState(initialDraft?.consecutiveHints ?? 0);
+  const [compare, setCompare] = useState(false);
+
+  function publishDraft(nextInputs: Record<string, string>, nextFirst: Record<string, BlankFirstResult>) {
+    const draft: TargetDraftState = {
+      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      consecutiveHints: hints,
+      blankDrafts: blanks.map((blank) =>
+        blankDraftRow(blank, nextInputs[blank.blankId] ?? '', compare, nextFirst),
+      ),
+    };
+    onDraftChange(draft);
+  }
+
+  function handleCheck(blank: WireframeClozeBlank) {
+    const text = inputs[blank.blankId] ?? '';
+    if (firstResults[blank.blankId]) {
+      return;
+    }
+    const correct = gradeClozeBlank(blank.answer, text, article.bodyLanguage);
+    const nextFirst = {
+      ...firstResults,
+      [blank.blankId]: correct ? BlankFirstResult.Correct : BlankFirstResult.Incorrect,
+    };
+    setFirstResults(nextFirst);
+    publishDraft(inputs, nextFirst);
+  }
+
+  function handleHint() {
+    const nextHints = hints + 1;
+    setHints(nextHints);
+    onDraftChange({
+      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      consecutiveHints: nextHints,
+      blankDrafts: blanks.map((blank) =>
+        blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, firstResults),
+      ),
+    });
+  }
+
+  if (blanks.length === 0) {
+    return <p className="lede">{t('practice.clozeEmpty')}</p>;
+  }
+
+  return (
+    <section className="panel">
+      <p className="meta">{t('practice.clozeStubNote')}</p>
+      <ul className="list">
+        {blanks.map((blank) => (
+          <li key={blank.blankId} className="cloze-line">
+            <span>{blank.prefix}</span>
+            <input
+              aria-label={t('practice.clozeInput', { n: blank.sentenceId })}
+              value={inputs[blank.blankId] ?? ''}
+              disabled={disabled || Boolean(firstResults[blank.blankId])}
+              onChange={(event) => {
+                const next = { ...inputs, [blank.blankId]: event.target.value };
+                setInputs(next);
+                publishDraft(next, firstResults);
+              }}
+            />
+            <span>{blank.suffix}</span>
+            <div className="row">
+              <button type="button" disabled={disabled} onClick={() => handleCheck(blank)}>
+                {t('practice.checkBlank')}
+              </button>
+              {firstResults[blank.blankId] ? (
+                <span className="meta">
+                  {firstResults[blank.blankId] === BlankFirstResult.Correct
+                    ? t('practice.firstCorrect')
+                    : t('practice.firstIncorrect')}
+                </span>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <button type="button" disabled={disabled} onClick={handleHint}>
+          {t('practice.hint', { count: hints })}
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            setCompare(true);
+            publishDraft(inputs, firstResults);
+          }}
+        >
+          {t('practice.viewComparison')}
+        </button>
+      </div>
+      {compare ? <p className="meta">{t('practice.comparisonNote')}</p> : null}
+    </section>
+  );
+}
