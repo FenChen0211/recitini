@@ -29,7 +29,8 @@ export type MessageKey =
   | 'article.title'
   | 'article.focusParagraph'
   | 'article.back'
-  | 'article.notFound';
+  | 'article.notFound'
+  | 'article.loadFailed';
 
 const zh: Record<MessageKey, string> = {
   'app.name': 'Recitini',
@@ -61,6 +62,7 @@ const zh: Record<MessageKey, string> = {
   'article.focusParagraph': '当前聚焦：段落 {id}',
   'article.back': '返回首页',
   'article.notFound': '找不到这篇文章。',
+  'article.loadFailed': '读取文章失败，请返回首页重试。',
 };
 
 const en: Record<MessageKey, string> = {
@@ -95,6 +97,7 @@ const en: Record<MessageKey, string> = {
   'article.focusParagraph': 'Focused: paragraph {id}',
   'article.back': 'Back to home',
   'article.notFound': 'Article not found.',
+  'article.loadFailed': 'Could not load this article. Go back and try again.',
 };
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = { zh, en };

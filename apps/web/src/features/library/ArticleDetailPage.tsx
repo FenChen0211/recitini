@@ -29,6 +29,8 @@ export function ArticleDetailPage() {
       setLoading(false);
       return;
     }
+    setLoading(true);
+    setLoadFailed(false);
     let active = true;
     void loadArticleForLibrary(storage, articleId, contentVersion)
       .then((doc) => {
@@ -61,7 +63,7 @@ export function ArticleDetailPage() {
   if (loadFailed || !article) {
     return (
       <main className="shell">
-        <p className="lede">{loadFailed ? t('preview.failed') : t('article.notFound')}</p>
+        <p className="lede">{loadFailed ? t('article.loadFailed') : t('article.notFound')}</p>
         <Link className="button" to={{ pathname: '/', search: langSearch }}>
           {t('article.back')}
         </Link>
