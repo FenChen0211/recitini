@@ -1,6 +1,7 @@
 import type { LearnerSaveRecord, OperationId } from '@recitini/contracts';
 
-import type { LearnerStorageBackend, StoredOperation } from './backend.js';
+import type { LearnerAtomicWrite, LearnerStorageBackend, StoredOperation } from './backend.js';
+import { createKeyedMutex } from './mutex.js';
 
 const RECORDS = 'learner_records';
 const OPERATIONS = 'operations';
@@ -8,6 +9,8 @@ const OPERATIONS = 'operations';
 export function createIndexedDbStorageBackend(
   databaseName = 'recitini-preview-v1',
 ): LearnerStorageBackend {
+  const mutex = createKeyedMutex();
+
   function openDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open(databaseName, 1);
@@ -48,6 +51,35 @@ export function createIndexedDbStorageBackend(
     });
   }
 
+  async function commitAtomic(write: LearnerAtomicWrite): Promise<void> {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([RECORDS, OPERATIONS], 'readwrite');
+      const recordStore = tx.objectStore(RECORDS);
+      const operationStore = tx.objectStore(OPERATIONS);
+
+      for (const key of write.recordDeletes) {
+        recordStore.delete(key);
+      }
+      for (const update of write.recordUpdates) {
+        recordStore.put(update.record, update.key);
+      }
+      if (write.operation) {
+        operationStore.put(write.operation.stored, write.operation.operationId);
+      }
+
+      tx.oncomplete = () => {
+        resolve();
+      };
+      tx.onerror = () => {
+        reject(tx.error ?? new Error('IndexedDB atomic write failed'));
+      };
+      tx.onabort = () => {
+        reject(tx.error ?? new Error('IndexedDB atomic write aborted'));
+      };
+    });
+  }
+
   return {
     async getRecord(key) {
       const value = await withStore<LearnerSaveRecord | undefined>(RECORDS, 'readonly', (store) => {
@@ -82,5 +114,9 @@ export function createIndexedDbStorageBackend(
         store.put(operation, operationId),
       );
     },
+    runExclusive(scopeKey, fn) {
+      return mutex.runExclusive(scopeKey, fn);
+    },
+    commitAtomic,
   };
 }

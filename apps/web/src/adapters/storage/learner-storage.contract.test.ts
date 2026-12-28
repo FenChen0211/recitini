@@ -10,7 +10,10 @@ import {
 } from '@recitini/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { LearnerStorageBackend } from './backend.js';
+import { LearnerStorageEngine } from './engine.js';
 import { createIndexedDbLearnerStorage, createMemoryLearnerStorage } from './index.js';
+import { createMemoryStorageBackend } from './memory-backend.js';
 import {
   FIXTURE_ARTICLE,
   createInitialRecord,
@@ -165,5 +168,128 @@ describe.each(adapters)('LearnerStoragePort ($name)', ({ create }) => {
     const removed = await storage.deleteArticle(FIXTURE_ARTICLE.id, saved.value.progressVersion);
     expect(removed.ok).toBe(true);
     expect(await storage.listArticles()).toHaveLength(0);
+  });
+
+  it('serializes concurrent save_draft commands on the same progress version', async () => {
+    const storage = create();
+    const initial = createInitialRecord();
+    const persisted = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-race-base',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: initial.progressVersion,
+      record: initial,
+    });
+    if (!persisted.ok) {
+      throw new Error('setup failed');
+    }
+
+    const baseVersion = persisted.value.progressVersion;
+    const draftA = createStageSixHalfDraftSnapshot(baseVersion);
+    const draftB = {
+      ...createStageSixHalfDraftSnapshot(baseVersion),
+      queuePosition: 6,
+    };
+
+    const [first, second] = await Promise.all([
+      storage.execute({
+        kind: 'save_draft',
+        operationId: 'op-race-a',
+        instanceGeneration: initial.instanceGeneration,
+        progressVersion: baseVersion,
+        snapshot: draftA,
+      }),
+      storage.execute({
+        kind: 'save_draft',
+        operationId: 'op-race-b',
+        instanceGeneration: initial.instanceGeneration,
+        progressVersion: baseVersion,
+        snapshot: draftB,
+      }),
+    ]);
+
+    const outcomes = [first, second];
+    const successes = outcomes.filter((item) => item.ok);
+    const failures = outcomes.filter((item) => !item.ok);
+    expect(successes).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.ok).toBe(false);
+    expect(failures[0]?.conflict.code).toBe(StorageConflictCode.StaleProgress);
+
+    const reloaded = await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion);
+    expect(reloaded?.progressVersion).toBe('pv-2');
+  });
+
+  it('deletes every stored content version for the article', async () => {
+    const storage = create();
+    const articleV1 = { ...FIXTURE_ARTICLE, contentVersion: 'cv-v1' as const };
+    const articleV2 = { ...FIXTURE_ARTICLE, contentVersion: 'cv-v2' as const };
+    const recordV1 = createEmptyLearnerRecord(articleV1, 'gen-mv', 'pv-0');
+    const recordV2 = createEmptyLearnerRecord(articleV2, 'gen-mv', 'pv-0');
+
+    for (const entry of [
+      { operationId: 'op-mv-a', record: recordV1 },
+      { operationId: 'op-mv-b', record: recordV2 },
+    ]) {
+      const saved = await storage.execute({
+        kind: 'persist_record',
+        operationId: entry.operationId,
+        instanceGeneration: entry.record.instanceGeneration,
+        progressVersion: entry.record.progressVersion,
+        record: entry.record,
+      });
+      if (!saved.ok) {
+        throw new Error('setup failed');
+      }
+    }
+
+    expect(await storage.listArticles()).toHaveLength(2);
+    const removed = await storage.deleteArticle(FIXTURE_ARTICLE.id, 'pv-1');
+    expect(removed.ok).toBe(true);
+    expect(await storage.listArticles()).toHaveLength(0);
+    expect(await storage.loadRecord(FIXTURE_ARTICLE.id, 'cv-v1')).toBeNull();
+    expect(await storage.loadRecord(FIXTURE_ARTICLE.id, 'cv-v2')).toBeNull();
+  });
+});
+
+describe('LearnerStorageEngine atomic commit (memory)', () => {
+  it('allows retry after a failed atomic commit without stale_progress', async () => {
+    let commitAttempts = 0;
+    const base = createMemoryStorageBackend();
+    const backend: LearnerStorageBackend = {
+      ...base,
+      async commitAtomic(write) {
+        commitAttempts += 1;
+        if (commitAttempts === 1) {
+          throw new Error('simulated durable write failure');
+        }
+        await base.commitAtomic(write);
+      },
+    };
+    const storage = new LearnerStorageEngine(backend);
+    const initial = createInitialRecord();
+
+    await expect(
+      storage.execute({
+        kind: 'persist_record',
+        operationId: 'op-retry',
+        instanceGeneration: initial.instanceGeneration,
+        progressVersion: initial.progressVersion,
+        record: initial,
+      }),
+    ).rejects.toThrow('simulated durable write failure');
+
+    const retried = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-retry',
+      instanceGeneration: initial.instanceGeneration,
+      progressVersion: initial.progressVersion,
+      record: initial,
+    });
+    expect(retried.ok).toBe(true);
+    if (!retried.ok) {
+      return;
+    }
+    expect(await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion)).not.toBeNull();
   });
 });
