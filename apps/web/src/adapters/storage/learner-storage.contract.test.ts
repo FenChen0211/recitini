@@ -290,6 +290,8 @@ describe('LearnerStorageEngine atomic commit (memory)', () => {
     if (!retried.ok) {
       return;
     }
-    expect(await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion)).not.toBeNull();
+    expect(
+      await storage.loadRecord(FIXTURE_ARTICLE.id, FIXTURE_ARTICLE.contentVersion),
+    ).not.toBeNull();
   });
 });

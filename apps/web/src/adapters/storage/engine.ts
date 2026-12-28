@@ -207,7 +207,9 @@ export class LearnerStorageEngine implements LearnerStoragePort {
         };
       }
 
-      const savedVersion = nextProgressVersion(existing?.progressVersion ?? command.progressVersion);
+      const savedVersion = nextProgressVersion(
+        existing?.progressVersion ?? command.progressVersion,
+      );
       const saved: LearnerSaveRecord = {
         ...command.record,
         progressVersion: savedVersion,
