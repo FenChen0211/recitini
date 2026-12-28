@@ -109,7 +109,7 @@ export function LearnTargetPage() {
       }
       await persistLearningSnapshot(storage, activeState.record, snapshot);
       reload();
-      navigate({ pathname: routePath, search: langSearch });
+      void navigate({ pathname: routePath, search: langSearch });
     } catch {
       setMessage(t('route.saveFailed'));
     } finally {

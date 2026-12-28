@@ -21,9 +21,13 @@ function shuffleDeterministic<T>(items: readonly T[], seed: string): T[] {
   for (let i = copy.length - 1; i > 0; i -= 1) {
     state = (state * 1664525 + 1013904223) >>> 0;
     const j = state % (i + 1);
-    const tmp = copy[i];
-    copy[i] = copy[j]!;
-    copy[j] = tmp!;
+    const atI = copy[i];
+    const atJ = copy[j];
+    if (atI === undefined || atJ === undefined) {
+      break;
+    }
+    copy[i] = atJ;
+    copy[j] = atI;
   }
   return copy;
 }
@@ -76,8 +80,12 @@ export function moveCard(cards: readonly SortCard[], index: number, direction: -
     return [...cards];
   }
   const copy = [...cards];
-  const tmp = copy[index]!;
-  copy[index] = copy[nextIndex]!;
-  copy[nextIndex] = tmp;
+  const atIndex = copy[index];
+  const atNext = copy[nextIndex];
+  if (atIndex === undefined || atNext === undefined) {
+    return copy;
+  }
+  copy[index] = atNext;
+  copy[nextIndex] = atIndex;
   return copy;
 }

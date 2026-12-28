@@ -87,7 +87,7 @@ export function ensureLearnerRecord(
   article: TextDocument,
   existing: LearnerSaveRecord | null,
 ): LearnerSaveRecord {
-  if (existing && existing.article.contentVersion === article.contentVersion) {
+  if (existing?.article.contentVersion === article.contentVersion) {
     return existing;
   }
   return createEmptyLearnerRecord(article, `gen-${article.id}`, 'pv-0');

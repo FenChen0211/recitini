@@ -35,14 +35,14 @@ export function useArticleLearning(
       setState(null);
       return;
     }
-    let active = true;
+    const lifecycle = { active: true };
     setLoading(true);
     setFailed(false);
     void (async () => {
       try {
         const article = await loadArticleForLibrary(storage, articleId, contentVersion);
         if (!article) {
-          if (active) {
+          if (lifecycle.active) {
             setState(null);
             setLoading(false);
           }
@@ -68,12 +68,12 @@ export function useArticleLearning(
         }
         const snapshot = snapshotFromRecord(record, article);
         const routePlan = routePlanForArticle(article);
-        if (active) {
+        if (lifecycle.active) {
           setState({ article, record, snapshot, routePlan, reload });
           setLoading(false);
         }
       } catch {
-        if (active) {
+        if (lifecycle.active) {
           setFailed(true);
           setLoading(false);
           setState(null);
@@ -81,7 +81,7 @@ export function useArticleLearning(
       }
     })();
     return () => {
-      active = false;
+      lifecycle.active = false;
     };
   }, [articleId, contentVersion, storage, attempt, reload]);
 
