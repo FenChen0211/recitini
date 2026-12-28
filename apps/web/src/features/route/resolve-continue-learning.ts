@@ -37,18 +37,25 @@ export async function resolveContinueLearning(
     candidates.push({ id: demo.id, contentVersion: demo.contentVersion });
   }
 
+  let latest: ContinueLearningTarget | null = null;
+  let latestTime = -Infinity;
   for (const candidate of candidates) {
     const record = await storage.loadRecord(candidate.id, candidate.contentVersion);
     if (!record?.learningSnapshot) {
       continue;
     }
     const snapshot = record.learningSnapshot;
+    const timestamp = Date.parse(snapshot.lastActivityAtUtc ?? '');
+    const activity = Number.isFinite(timestamp) ? timestamp : -Infinity;
+    // Use the existing stable library order only for ties or legacy snapshots.
+    if (latest && activity <= latestTime) continue;
+    latestTime = activity;
     const article = record.article;
     const plan = routePlanForArticle(article);
     const next =
       firstIncompleteTargetId(plan, snapshot.completedTargetIds) ?? snapshot.currentTargetId;
     const stepNode = plan.steps.find((item) => item.targetId === next);
-    return {
+    latest = {
       articleId: article.id,
       contentVersion: article.contentVersion,
       title: article.title,
@@ -57,5 +64,5 @@ export async function resolveContinueLearning(
     };
   }
 
-  return null;
+  return latest;
 }

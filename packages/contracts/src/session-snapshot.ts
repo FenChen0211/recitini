@@ -43,5 +43,7 @@ export interface SessionSnapshot {
   readonly completedTargetIds: readonly TargetId[];
   readonly progressVersion: ProgressVersion;
   readonly pausedAtUtc?: string;
+  /** UTC time of the learner's last submission. Older snapshots may omit it. */
+  readonly lastActivityAtUtc?: string;
   readonly localCalendarDay: LocalCalendarDay;
 }

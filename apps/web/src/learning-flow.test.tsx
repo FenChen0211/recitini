@@ -125,6 +125,78 @@ describe.each([
     create: () => createIndexedDbLearnerStorage('route-' + crypto.randomUUID()),
   },
 ])('practice saves ($name)', ({ create }) => {
+  it('resumes the most recently practiced article across remounts, regardless of title', async () => {
+    const storage = create();
+    await openDemo(storage);
+    submitParagraphs();
+    await screen.findByText(/1\/9 steps done/);
+    await goHome();
+    await follow('Paste to import');
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Z notes' } });
+    fireEvent.change(screen.getByLabelText('Body'), {
+      target: { value: 'One. Two.\n\nThree. Four.' },
+    });
+    fireEvent.click(screen.getByText('Preview segmentation'));
+    fireEvent.click(await screen.findByText('Confirm save'));
+    await follow('Z notes');
+    await follow('Learning route');
+    await follow('Continue');
+    await screen.findByText('Submit order');
+    submitParagraphs([/One\./, /Three\./]);
+    await screen.findByText(/1\/7 steps done/);
+    cleanup();
+    window.history.pushState({}, '', '/?lang=zh');
+    render(<App storage={storage} />);
+    await follow('继续学习');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Z notes');
+  });
+
+  it.each([false, true])(
+    'keeps both completions when another exercise opened before the first save committed (lost retry ack: %s)',
+    async (loseAck) => {
+      const storage = create();
+      await openDemo(storage);
+      const execute = storage.execute.bind(storage);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const writes = vi
+        .spyOn(storage, 'execute')
+        .mockImplementation(execute)
+        .mockImplementationOnce(async (command) => {
+          await gate;
+          return execute(command);
+        });
+      submitParagraphs();
+      await screen.findByText('Saving…');
+      await follow('Skip (no completion)');
+      const step = (await screen.findByText('Sentence order · p3')).closest('li');
+      if (!step) throw new Error('missing step');
+      fireEvent.click(within(step).getByRole('link'));
+      await screen.findByText('Submit order');
+      await act(async () => {
+        release();
+        await writes.mock.results[0]?.value;
+      });
+      if (loseAck) {
+        writes.mockImplementationOnce(execute).mockImplementationOnce(async (command) => {
+          await execute(command);
+          throw new Error('lost reconciled acknowledgement');
+        });
+      }
+      submitParagraphs([/We take turns/, /I recite/]);
+      if (loseAck) {
+        await screen.findByRole('alert');
+        fireEvent.click(screen.getByText('Submit order'));
+        expect(writes.mock.calls[3]).toEqual(writes.mock.calls[2]);
+      }
+      await screen.findByText(/2\/9 steps done/);
+      const record = await storage.loadRecord(demo.id, demo.contentVersion);
+      expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(2);
+    },
+  );
+
   it('enters first practice immediately without a background draft write', async () => {
     const storage = create();
     const writes = vi.spyOn(storage, 'execute');

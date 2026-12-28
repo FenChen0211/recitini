@@ -4,8 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLearnerStorage } from '../../app/StorageContext.js';
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
-import { completeSnapshotTarget, updateSnapshotTarget } from './learning-snapshot.js';
-import { learningSaveOperationId, persistLearningSnapshot } from './persist-learning.js';
+import { createLearningSave } from './persist-learning.js';
 import {
   isOrderCorrect,
   moveCard,
@@ -62,6 +61,7 @@ export function LearnTargetPage() {
 
   const [cards, setCards] = useState<SortCard[] | null>(null);
   const exercise = useRef(0);
+  const saveRef = useRef<ReturnType<typeof createLearningSave> | null>(null);
 
   useLayoutEffect(() => {
     setCards(null);
@@ -70,6 +70,7 @@ export function LearnTargetPage() {
     // Invalidate pending callbacks on navigation, including browser Back.
     return () => {
       exercise.current += 1;
+      saveRef.current = null;
     };
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
@@ -103,19 +104,16 @@ export function LearnTargetPage() {
   async function finishStep() {
     if (!state || !targetId || saving) return;
     const activeExercise = exercise.current;
-    const operationId = learningSaveOperationId(
-      state.article.id,
+    saveRef.current ??= createLearningSave(
+      state.record,
+      state.snapshot,
       targetId,
-      state.record.progressVersion,
+      new Date().toISOString(),
     );
     setSaving(true);
     setMessage(null);
     try {
-      const snapshot = completeSnapshotTarget(
-        updateSnapshotTarget(state.snapshot, targetId),
-        targetId,
-      );
-      await persistLearningSnapshot(storage, state.record, snapshot, operationId);
+      await saveRef.current(storage);
       if (exercise.current === activeExercise) {
         void navigate({ pathname: routePath, search: langSearch });
       }
