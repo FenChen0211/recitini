@@ -1,39 +1,40 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  ALIGNMENT_EXPECTED_ROUTE_TARGETS,
-  ALIGNMENT_SAMPLE,
-  CONTRACTS_VERSION,
-  PracticeMode,
-  type LearnerSaveRecord,
-} from './index.js';
+import { CONTRACTS_VERSION, PracticeMode, type LearnerSaveRecord } from './index.js';
 
 describe('@recitini/contracts', () => {
   it('exposes the first shared schema version', () => {
     expect(CONTRACTS_VERSION).toBe('0.1.0');
   });
 
-  it('keeps alignment sample paragraph and sentence counts', () => {
-    expect(ALIGNMENT_SAMPLE.paragraphs).toHaveLength(3);
-    expect(ALIGNMENT_SAMPLE.sentences).toHaveLength(6);
-    const sentenceParagraphs = new Set(ALIGNMENT_SAMPLE.sentences.map((s) => s.paragraphId));
-    expect(sentenceParagraphs.size).toBe(3);
-  });
-
-  it('documents the ten-step route target ids for guided mode', () => {
-    expect(ALIGNMENT_EXPECTED_ROUTE_TARGETS).toHaveLength(10);
-  });
-
   it('allows composing a minimal learner save record', () => {
     const record: LearnerSaveRecord = {
       formatVersion: CONTRACTS_VERSION,
-      article: ALIGNMENT_SAMPLE,
+      article: {
+        id: 'doc-1',
+        contentVersion: 'v1',
+        title: 'Test',
+        bodyLanguage: 'en',
+        bodyText: 'Go.',
+        segmentation: { profileId: 'builtin-en', version: '1' },
+        paragraphs: [{ id: 'p1', range: { start: 0, end: 3 }, sentenceIds: ['s1'] }],
+        sentences: [{ id: 's1', paragraphId: 'p1', range: { start: 0, end: 3 }, tokenIds: ['t1'] }],
+        tokens: [
+          {
+            id: 't1',
+            paragraphId: 'p1',
+            sentenceId: 's1',
+            range: { start: 0, end: 2 },
+            text: 'Go',
+          },
+        ],
+      },
       paragraphReviews: [],
       tokenFirstAttempts: [],
       dailySummaries: [],
       mastery: { verifiedPositions: 0, pendingVerificationPositions: 0 },
       coverage: {
-        contentVersion: ALIGNMENT_SAMPLE.contentVersion,
+        contentVersion: 'v1',
         cursor: 0,
         rulesVersion: 'b2-0',
       },
@@ -42,7 +43,10 @@ describe('@recitini/contracts', () => {
       progressVersion: 'pv-1',
     };
 
-    expect(record.article.id).toBe(ALIGNMENT_SAMPLE.id);
+    expect(record.coverage.contentVersion).toBe(record.article.contentVersion);
+    for (const { range, text } of record.article.tokens) {
+      expect(record.article.bodyText.slice(range.start, range.end)).toBe(text);
+    }
     expect(PracticeMode.Guided).toBe('guided');
   });
 });
