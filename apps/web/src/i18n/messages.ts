@@ -36,6 +36,7 @@ export type MessageKey =
   | 'preview.stubNote'
   | 'preview.confirm'
   | 'preview.saving'
+  | 'preview.conflict'
   | 'preview.failed'
   | 'preview.backEdit'
   | 'article.title'
@@ -80,6 +81,8 @@ const zh: Record<MessageKey, string> = {
   'preview.stubNote': '占位切分：空行分段、句末标点分句。保存后写入本地存储。',
   'preview.confirm': '确认保存',
   'preview.saving': '保存中…',
+  'preview.conflict':
+    '文章已发生变化，未覆盖已有内容。请返回首页核对书库，草稿仍保留在当前页面中。',
   'preview.failed': '保存失败，可修改后重试（同一次导入仍是一篇文章）。',
   'preview.backEdit': '返回编辑',
   'article.title': '文章详情',
@@ -128,6 +131,8 @@ const en: Record<MessageKey, string> = {
     'Stub rules: blank-line paragraphs, punctuation sentences. Saves to local storage.',
   'preview.confirm': 'Confirm save',
   'preview.saving': 'Saving…',
+  'preview.conflict':
+    'The article changed. Your edits were kept in this tab. Check your library before retrying.',
   'preview.failed': 'Save failed. Edit and retry (one import = one article).',
   'preview.backEdit': 'Back to edit',
   'article.title': 'Article detail',

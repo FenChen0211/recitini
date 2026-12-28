@@ -1,7 +1,11 @@
+import 'fake-indexeddb/auto';
 import { act, fireEvent, cleanup, render, waitFor, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createMemoryLearnerStorage } from './adapters/storage/index.js';
+import {
+  createIndexedDbLearnerStorage,
+  createMemoryLearnerStorage,
+} from './adapters/storage/index.js';
 import { App } from './App';
 import {
   readImportDraft,
@@ -152,5 +156,68 @@ describe('App (A1 library shell)', () => {
     await screen.findByText('Your library');
     expect(await storage.listArticles()).toHaveLength(1);
     expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+  });
+
+  describe.each([
+    { name: 'memory', create: createMemoryLearnerStorage },
+    {
+      name: 'indexeddb',
+      create: () => createIndexedDbLearnerStorage('import-' + crypto.randomUUID()),
+    },
+  ])('edited retries ($name)', ({ create }) => {
+    it.each(['before commit', 'after commit', 'concurrent edit'])(
+      'keeps one article on failure %s',
+      async (scenario) => {
+        writeImportDraft({ title: 'Original', bodyText: 'First.', bodyLanguage: 'en' });
+        window.history.pushState({}, '', '/import/preview?lang=en');
+        const storage = create();
+        const execute = storage.execute.bind(storage);
+        const writes = vi
+          .spyOn(storage, 'execute')
+          .mockImplementation(execute)
+          .mockImplementationOnce(async (command) => {
+            if (scenario !== 'before commit') await execute(command);
+            throw new Error('interrupted');
+          });
+        render(<App storage={storage} />);
+        fireEvent.click(screen.getByText('Confirm save'));
+        await screen.findByText(/Save failed/);
+        const first = writes.mock.calls[0]?.[0];
+        if (first?.kind !== 'persist_record') throw new Error('missing import');
+        const { id, contentVersion } = first.record.article;
+        if (scenario === 'concurrent edit') {
+          const record = await storage.loadRecord(id, contentVersion);
+          if (!record) throw new Error('missing record');
+          expect(
+            (
+              await execute({
+                ...first,
+                operationId: 'other',
+                progressVersion: record.progressVersion,
+                record: { ...record, article: { ...record.article, title: 'Changed elsewhere' } },
+              })
+            ).ok,
+          ).toBe(true);
+        }
+        fireEvent.click(screen.getByText('Back to edit'));
+        fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Corrected' } });
+        fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'Second.' } });
+        fireEvent.click(screen.getByText('Preview segmentation'));
+        await screen.findByText('Second.');
+        fireEvent.click(screen.getByText('Confirm save'));
+        if (scenario === 'concurrent edit') {
+          await screen.findByRole('alert');
+          expect(readImportDraft()?.title).toBe('Corrected');
+        } else {
+          await screen.findByRole('link', { name: 'Corrected' });
+        }
+        const articles = await storage.listArticles();
+        expect(articles).toHaveLength(1);
+        expect(articles[0]?.id).toBe(id);
+        expect(articles[0]?.title).toBe(
+          scenario === 'concurrent edit' ? 'Changed elsewhere' : 'Corrected',
+        );
+      },
+    );
   });
 });

@@ -28,7 +28,7 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
       return null;
     }
     if (session.article) return session.article;
-    const articleId = `article-${crypto.randomUUID()}`;
+    const articleId = session.articleId ?? `article-${crypto.randomUUID()}`;
     return buildTextDocumentStub({
       id: articleId,
       contentVersion: 'cv-import-1',
@@ -36,7 +36,7 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
       bodyLanguage: draft.bodyLanguage,
       bodyText: draft.bodyText,
     });
-  }, [draft, t, session.article]);
+  }, [draft, t, session.article, session.articleId]);
 
   if (!draft || !article) {
     return (
@@ -76,8 +76,17 @@ export function ImportPreviewPage({ session }: { session: DraftSession }) {
         ))}
       </section>
 
-      {session.phase === 'failed' ? <p className="error">{t('preview.failed')}</p> : null}
+      {session.phase === 'failed' ? (
+        <p role="alert" className="error">
+          {t('preview.failed')}
+        </p>
+      ) : null}
 
+      {session.phase === 'conflict' && (
+        <p role="alert" className="error">
+          {t('preview.conflict')}
+        </p>
+      )}
       <div className="row">
         <button
           className="button"

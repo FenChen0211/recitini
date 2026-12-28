@@ -51,55 +51,93 @@ export function clearImportDraft(): void {
   }
 }
 
+// An edited submission needs a new operation ID but still targets the original import.
+async function reconcileVersion(
+  storage: LearnerStoragePort,
+  previous: PersistLearnerRecordCommand,
+) {
+  const { id, contentVersion } = previous.record.article;
+  const stored = await storage.loadRecord(id, contentVersion);
+  if (!stored) return previous.progressVersion === 'pv-0' ? previous.progressVersion : null;
+  if (stored.instanceGeneration !== previous.instanceGeneration) return null;
+  if (stored.progressVersion === previous.progressVersion) return previous.progressVersion;
+
+  // Only accept an advanced version if our exact operation received it.
+  // Replaying the old command returns its receipt or fails the stale-version check.
+  const receipt = await storage.execute(previous);
+  return receipt.ok && receipt.value.progressVersion === stored.progressVersion
+    ? stored.progressVersion
+    : null;
+}
+
 export function useImportDraft() {
   const [draft, setDraft] = useState(readImportDraft);
   const [unsaved, setUnsaved] = useState(false);
-  // Keep the exact payload for retries, even if the preview unmounts.
   const [attempt, setAttempt] = useState<{
+    submitted: ImportDraft;
     command: PersistLearnerRecordCommand;
-    phase: 'saving' | 'failed' | 'saved';
   } | null>(null);
-  const phase = attempt?.phase ?? 'idle';
+  const [saving, setSaving] = useState(false);
+  const [outcome, setOutcome] = useState<{
+    submitted: ImportDraft;
+    phase: 'failed' | 'conflict' | 'saved';
+  } | null>(null);
+  const phase = saving ? 'saving' : outcome?.submitted === draft ? outcome.phase : 'idle';
+  const previous = attempt?.command;
+  const unchanged = attempt?.submitted === draft;
 
   async function save(storage: LearnerStoragePort, article: TextDocument) {
-    if (phase === 'saving' || phase === 'saved') return;
-    let command = attempt?.command;
-    if (!command) {
-      const instanceGeneration = 'gen-' + crypto.randomUUID();
-      const record = createEmptyLearnerRecord(article, instanceGeneration, 'pv-0');
-      command = {
-        kind: 'persist_record',
-        operationId: 'op-import-' + crypto.randomUUID(),
-        instanceGeneration,
-        progressVersion: record.progressVersion,
-        record,
-      };
-    }
-    setAttempt({ command, phase: 'saving' });
-    let ok = false;
+    if (!draft || saving || phase === 'saved') return;
+    setSaving(true);
     try {
-      ok = (await storage.execute(command)).ok;
+      let command = unchanged ? previous : undefined;
+      if (!command) {
+        const version = previous ? await reconcileVersion(storage, previous) : 'pv-0';
+        if (version === null) {
+          setOutcome({ submitted: draft, phase: 'conflict' });
+          return;
+        }
+        const instanceGeneration = previous?.instanceGeneration ?? 'gen-' + crypto.randomUUID();
+        const record = createEmptyLearnerRecord(article, instanceGeneration, version);
+        command = {
+          kind: 'persist_record',
+          operationId: 'op-import-' + crypto.randomUUID(),
+          instanceGeneration,
+          progressVersion: version,
+          record,
+        };
+        setAttempt({ submitted: draft, command });
+      }
+      const result = await storage.execute(command);
+      setOutcome({ submitted: draft, phase: result.ok ? 'saved' : 'conflict' });
     } catch {
-      // A retry must replay the same command if the acknowledgement was lost.
+      setOutcome({ submitted: draft, phase: 'failed' });
+    } finally {
+      setSaving(false);
     }
-    // An edit or a new submission supersedes this attempt.
-    setAttempt((active) =>
-      active?.command === command ? { ...active, phase: ok ? 'saved' : 'failed' } : active,
-    );
   }
 
   function update(next: ImportDraft) {
-    setAttempt(null);
     setDraft(next);
     setUnsaved(!writeImportDraft(next));
   }
   function clear() {
     setAttempt(null);
+    setOutcome(null);
     clearImportDraft();
     setDraft(null);
     setUnsaved(false);
   }
-  return { draft, unsaved, update, clear, phase, save, article: attempt?.command.record.article };
+  return {
+    draft,
+    unsaved,
+    update,
+    clear,
+    phase,
+    save,
+    article: unchanged ? previous?.record.article : undefined,
+    articleId: previous?.record.article.id,
+  };
 }
 
 export type DraftSession = ReturnType<typeof useImportDraft>;
