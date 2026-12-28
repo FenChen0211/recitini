@@ -1,5 +1,5 @@
 import { createEmptyLearnerRecord } from '@recitini/contracts';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLearnerStorage } from '../../app/StorageContext.js';
@@ -17,6 +17,7 @@ export function ImportPreviewPage() {
   const langSearch = withUiLanguageSearch(location.search, language);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const saveAttemptRef = useRef(0);
 
   const article = useMemo(() => {
     if (!draft?.bodyText.trim()) {
@@ -79,6 +80,8 @@ export function ImportPreviewPage() {
           disabled={saving}
           onClick={() => {
             void (async () => {
+              const attempt = saveAttemptRef.current + 1;
+              saveAttemptRef.current = attempt;
               setSaving(true);
               setError(null);
               try {
@@ -96,19 +99,33 @@ export function ImportPreviewPage() {
                   setError(t('preview.failed'));
                   return;
                 }
+                if (attempt !== saveAttemptRef.current) {
+                  return;
+                }
                 clearImportDraft();
                 void navigate({ pathname: '/', search: langSearch });
               } catch {
                 setError(t('preview.failed'));
               } finally {
-                setSaving(false);
+                if (attempt === saveAttemptRef.current) {
+                  setSaving(false);
+                }
               }
             })();
           }}
         >
           {saving ? t('preview.saving') : t('preview.confirm')}
         </button>
-        <Link className="button secondary" to={{ pathname: '/import', search: langSearch }}>
+        <Link
+          className={saving ? 'button secondary disabled' : 'button secondary'}
+          to={{ pathname: '/import', search: langSearch }}
+          aria-disabled={saving}
+          onClick={(event) => {
+            if (saving) {
+              event.preventDefault();
+            }
+          }}
+        >
           {t('preview.backEdit')}
         </Link>
       </div>
