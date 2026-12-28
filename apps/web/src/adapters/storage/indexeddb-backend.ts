@@ -62,13 +62,19 @@ export function createIndexedDbStorageBackend(
       await withStore<undefined>(RECORDS, 'readwrite', (store) => store.delete(key));
     },
     async listRecordKeys() {
-      const keys = await withStore<IDBValidKey[]>(RECORDS, 'readonly', (store) => store.getAllKeys());
+      const keys = await withStore<IDBValidKey[]>(RECORDS, 'readonly', (store) =>
+        store.getAllKeys(),
+      );
       return keys.map((key) => (typeof key === 'string' ? key : JSON.stringify(key)));
     },
     async getOperation(operationId) {
-      const value = await withStore<StoredOperation | undefined>(OPERATIONS, 'readonly', (store) => {
-        return store.get(operationId) as IDBRequest<StoredOperation | undefined>;
-      });
+      const value = await withStore<StoredOperation | undefined>(
+        OPERATIONS,
+        'readonly',
+        (store) => {
+          return store.get(operationId) as IDBRequest<StoredOperation | undefined>;
+        },
+      );
       return value ?? null;
     },
     async putOperation(operationId: OperationId, operation: StoredOperation) {

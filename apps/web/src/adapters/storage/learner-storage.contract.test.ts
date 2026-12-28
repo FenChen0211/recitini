@@ -145,7 +145,11 @@ describe.each(adapters)('LearnerStoragePort ($name)', ({ create }) => {
 
   it('lists and deletes articles', async () => {
     const storage = create();
-    const record = createEmptyLearnerRecord(FIXTURE_ARTICLE, 'gen-del', 'pv-0') satisfies LearnerSaveRecord;
+    const record = createEmptyLearnerRecord(
+      FIXTURE_ARTICLE,
+      'gen-del',
+      'pv-0',
+    ) satisfies LearnerSaveRecord;
     const saved = await storage.execute({
       kind: 'persist_record',
       operationId: 'op-del',

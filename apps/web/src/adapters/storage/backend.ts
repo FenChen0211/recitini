@@ -1,4 +1,9 @@
-import type { IsoUtcInstant, LearnerSaveRecord, OperationId, StorageWriteAck } from '@recitini/contracts';
+import type {
+  IsoUtcInstant,
+  LearnerSaveRecord,
+  OperationId,
+  StorageWriteAck,
+} from '@recitini/contracts';
 
 export interface StoredOperation {
   readonly fingerprint: string;

@@ -44,16 +44,7 @@ export function createStageSixHalfDraftSnapshot(progressVersion: string): Sessio
       scopeParagraphIds: ['p1', 'p2'],
       budget: { budgetSeconds: 300, usedSeconds: 120 },
       perTypeEstimates: [{ questionType: QuestionType.Cloze, estimatedSeconds: 40 }],
-      orderedTargetIds: [
-        't1',
-        't2',
-        't3',
-        't4',
-        't5',
-        TARGET_CLOZE_STEP6,
-        't7',
-        't8',
-      ],
+      orderedTargetIds: ['t1', 't2', 't3', 't4', 't5', TARGET_CLOZE_STEP6, 't7', 't8'],
       route: [],
       expectedQuestionCount: 8,
       expectedTotalSeconds: 320,
@@ -80,5 +71,9 @@ export function createStageSixHalfDraftSnapshot(progressVersion: string): Sessio
 }
 
 export function createInitialRecord(): LearnerSaveRecord {
-  return createEmptyLearnerRecord(FIXTURE_ARTICLE, 'gen-fixture', 'pv-0') satisfies LearnerSaveRecord;
+  return createEmptyLearnerRecord(
+    FIXTURE_ARTICLE,
+    'gen-fixture',
+    'pv-0',
+  ) satisfies LearnerSaveRecord;
 }
