@@ -1,31 +1,141 @@
 .shell {
-  margin: 0 auto;
   max-width: 40rem;
-  padding: 2.5rem 1.25rem 3rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+  font-family: system-ui, sans-serif;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .eyebrow {
-  margin: 0 0 0.5rem;
-  font-size: 0.875rem;
-  letter-spacing: 0.08em;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #3d6b5d;
+  color: #555;
+  margin: 0;
 }
 
 h1 {
-  margin: 0 0 1rem;
-  font-size: clamp(1.75rem, 4vw, 2.25rem);
-  line-height: 1.2;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
 }
 
 .lede {
-  margin: 0 0 1.5rem;
-  color: #314640;
+  color: #333;
+  line-height: 1.5;
 }
 
 .meta {
+  font-size: 0.85rem;
+  color: #666;
+}
+
+.panel {
+  border: 1px dashed #999;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: #fafafa;
+}
+
+.card {
+  border: 1px solid #bbb;
+  padding: 0.75rem;
+  margin-top: 0.75rem;
+  background: #fff;
+}
+
+.card-primary {
+  border-width: 2px;
+  border-color: #333;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.lang-toggle button {
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #888;
+  background: #fff;
+  cursor: pointer;
+}
+
+.lang-toggle button.active {
+  border-color: #111;
+  font-weight: 600;
+}
+
+.button {
+  display: inline-block;
+  font: inherit;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button.secondary {
+  background: #fff;
+  color: #111;
+}
+
+.button.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.list {
   margin: 0;
-  font-family: ui-monospace, 'Cascadia Code', monospace;
-  font-size: 0.875rem;
-  color: #5a7268;
+  padding-left: 1.25rem;
+}
+
+.form label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.form input,
+.form textarea,
+.form select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.segment-block {
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dotted #ccc;
+}
+
+.segment-block-focus {
+  background: #fff6cc;
+  padding: 0.5rem;
+  border: 1px solid #c90;
+}
+
+.error {
+  color: #a00;
 }

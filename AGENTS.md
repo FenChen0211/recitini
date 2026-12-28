@@ -64,9 +64,10 @@ below are relative to `apps/web/`.
    does not start, comment `@codex review` on the PR. Silence, a pending review
    or an unavailable reviewer does not count as a completed review.
 4. Check each finding against the requirements and reproduce it where possible.
-   Fix real issues on the same branch, rerun relevant checks, push the fixes,
-   then comment `@codex review` and wait for the new review. Repeat after
-   further changes to the PR head.
+   Follow the regression checks below for confirmed defects. Fix them on the
+   same branch, rerun relevant checks, push the fixes, then comment
+   `@codex review` and wait for the new review. Repeat after further changes
+   to the PR head.
 5. If feedback describes intended behavior or a false positive, no code change
    is needed. Briefly explain why in the thread, cite a test or requirement
    where useful, and resolve the discussion. Handle valid findings separately.
@@ -74,6 +75,19 @@ below are relative to `apps/web/`.
    required checks pass, the author may merge under the repository rules.
    A separate teammate approval is optional unless GitHub requires it.
    Agents should merge only when the user authorizes merging.
+
+## Regression checks for review fixes
+
+- Trace the cause and check other paths that share it. For example, if a
+  paragraph count is untranslated, check both demo and imported articles
+  in both locales. Fix affected paths within the PR scope and flag unrelated
+  findings separately.
+- For each reproducible defect, add or extend a regression test. Run it
+  against the unfixed code first and confirm it fails for the reported reason.
+  After the fix, run it in isolation and with the relevant suite. For UI bugs,
+  exercise the actual navigation sequence and clean up between tests.
+- If automation is impractical, document the reason, manual reproduction
+  steps, expected behavior and observed result in the PR.
 
 ## Verification
 
