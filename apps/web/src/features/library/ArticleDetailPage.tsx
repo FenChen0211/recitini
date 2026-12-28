@@ -15,6 +15,7 @@ export function ArticleDetailPage() {
   const { t, language } = useUiLanguage();
   const [article, setArticle] = useState<TextDocument | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const paragraphFocus = searchParams.get('paragraph') ?? undefined;
   const contentVersion = searchParams.get('cv') ?? undefined;
@@ -29,12 +30,21 @@ export function ArticleDetailPage() {
       return;
     }
     let active = true;
-    void loadArticleForLibrary(storage, articleId, contentVersion).then((doc) => {
-      if (active) {
-        setArticle(doc);
-        setLoading(false);
-      }
-    });
+    void loadArticleForLibrary(storage, articleId, contentVersion)
+      .then((doc) => {
+        if (active) {
+          setArticle(doc);
+          setLoading(false);
+          setLoadFailed(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setArticle(null);
+          setLoading(false);
+          setLoadFailed(true);
+        }
+      });
     return () => {
       active = false;
     };
@@ -48,10 +58,10 @@ export function ArticleDetailPage() {
     );
   }
 
-  if (!article) {
+  if (loadFailed || !article) {
     return (
       <main className="shell">
-        <p className="lede">{t('article.notFound')}</p>
+        <p className="lede">{loadFailed ? t('preview.failed') : t('article.notFound')}</p>
         <Link className="button" to={{ pathname: '/', search: langSearch }}>
           {t('article.back')}
         </Link>
