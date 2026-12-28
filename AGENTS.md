@@ -9,24 +9,25 @@ paragraphs with progressively fewer cues. They can pause, resume, or focus on
 weak passages. Keep the distinction between recent practice and recall on a
 later day visible in both the data and the interface.
 
-## Planned repository layout
+## Repository layout
 
-The initial repository contains documentation and a license. Check the current
-tree and package scripts before making changes. Create only the parts needed
-for the task. Paths beginning with `src/` below are relative to `apps/web/`.
+The monorepo uses pnpm workspaces. Run `pnpm install`, then `pnpm test` and
+`pnpm build` from the repository root. Check package scripts before making
+changes. Create only the parts needed for the task. Paths beginning with `src/`
+below are relative to `apps/web/`.
 
-| Path | Responsibility |
-| --- | --- |
-| `apps/web/` | TypeScript, React and Vite. Compose the app and inject adapters in `src/app/`. |
-| `src/features/`, `src/i18n/` | Library, practice screens, statistics, Tini and localized interface text. |
-| `src/engine/` | Text segmentation, question generation, answer normalization, grading and differences. |
-| `src/session/` | Plan sessions, advance exercises, handle hints and produce resumable snapshots. |
-| `src/analytics/` | Aggregate confirmed events for the statistics UI. |
-| `src/adapters/`, `src/pwa/` | HTTP, browser storage, optional speech, installation and cache updates. |
-| `apps/api/` | Node.js request validation, SQLite transactions, backups and restore. |
-| `packages/contracts/` | Shared commands, data formats, versions and errors. |
-| `packages/review/` | Pure paragraph scheduling, weak status and due queues. |
-| `deploy/` | Docker Compose and separate preview build configuration. |
+| Path                         | Responsibility                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| `apps/web/`                  | TypeScript, React and Vite. Compose the app and inject adapters in `src/app/`.         |
+| `src/features/`, `src/i18n/` | Library, practice screens, statistics, Tini and localized interface text.              |
+| `src/engine/`                | Text segmentation, question generation, answer normalization, grading and differences. |
+| `src/session/`               | Plan sessions, advance exercises, handle hints and produce resumable snapshots.        |
+| `src/analytics/`             | Aggregate confirmed events for the statistics UI.                                      |
+| `src/adapters/`, `src/pwa/`  | HTTP, browser storage, optional speech, installation and cache updates.                |
+| `apps/api/`                  | Node.js request validation, SQLite transactions, backups and restore.                  |
+| `packages/contracts/`        | Shared commands, data formats, versions and errors.                                    |
+| `packages/review/`           | Pure paragraph scheduling, weak status and due queues.                                 |
+| `deploy/`                    | Docker Compose and separate preview build configuration.                               |
 
 ## Development boundaries
 
