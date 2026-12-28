@@ -11,18 +11,9 @@ export function ImportPage() {
   const navigate = useNavigate();
   const langSearch = withUiLanguageSearch(location.search, language);
 
-  const [title, setTitle] = useState('');
-  const [bodyText, setBodyText] = useState('');
-  const [bodyLanguage, setBodyLanguage] = useState('zh');
-
-  useEffect(() => {
-    const saved = readImportDraft();
-    if (saved) {
-      setTitle(saved.title);
-      setBodyText(saved.bodyText);
-      setBodyLanguage(saved.bodyLanguage);
-    }
-  }, []);
+  const [title, setTitle] = useState(() => readImportDraft()?.title ?? '');
+  const [bodyText, setBodyText] = useState(() => readImportDraft()?.bodyText ?? '');
+  const [bodyLanguage, setBodyLanguage] = useState(() => readImportDraft()?.bodyLanguage ?? 'zh');
 
   useEffect(() => {
     writeImportDraft({ title, bodyText, bodyLanguage });

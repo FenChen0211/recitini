@@ -81,23 +81,28 @@ export function ImportPreviewPage() {
             void (async () => {
               setSaving(true);
               setError(null);
-              const instanceGeneration = `gen-${crypto.randomUUID()}`;
-              const record = createEmptyLearnerRecord(article, instanceGeneration, 'pv-0');
-              const operationId = `op-import-${crypto.randomUUID()}`;
-              const result = await storage.execute({
-                kind: 'persist_record',
-                operationId,
-                instanceGeneration,
-                progressVersion: record.progressVersion,
-                record,
-              });
-              setSaving(false);
-              if (!result.ok) {
+              try {
+                const instanceGeneration = `gen-${crypto.randomUUID()}`;
+                const record = createEmptyLearnerRecord(article, instanceGeneration, 'pv-0');
+                const operationId = `op-import-${crypto.randomUUID()}`;
+                const result = await storage.execute({
+                  kind: 'persist_record',
+                  operationId,
+                  instanceGeneration,
+                  progressVersion: record.progressVersion,
+                  record,
+                });
+                if (!result.ok) {
+                  setError(t('preview.failed'));
+                  return;
+                }
+                clearImportDraft();
+                void navigate({ pathname: '/', search: langSearch });
+              } catch {
                 setError(t('preview.failed'));
-                return;
+              } finally {
+                setSaving(false);
               }
-              clearImportDraft();
-              void navigate({ pathname: '/', search: langSearch });
             })();
           }}
         >

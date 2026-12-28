@@ -7,6 +7,7 @@ export type MessageKey =
   | 'home.library'
   | 'home.demoBadge'
   | 'home.openParagraph'
+  | 'home.paragraphMeta'
   | 'home.emptyLibrary'
   | 'home.languageZh'
   | 'home.languageEn'
@@ -37,6 +38,7 @@ const zh: Record<MessageKey, string> = {
   'home.library': '我的书库',
   'home.demoBadge': '演示范文',
   'home.openParagraph': '打开第 {n} 段',
+  'home.paragraphMeta': '{count} 段 · {lang}',
   'home.emptyLibrary': '还没有文章，先导入或打开范文。',
   'home.languageZh': '中文界面',
   'home.languageEn': '英文界面',
@@ -68,6 +70,7 @@ const en: Record<MessageKey, string> = {
   'home.library': 'Your library',
   'home.demoBadge': 'Demo passage',
   'home.openParagraph': 'Open paragraph {n}',
+  'home.paragraphMeta': '{count} paragraphs · {lang}',
   'home.emptyLibrary': 'No articles yet. Import text or try a demo.',
   'home.languageZh': '中文界面',
   'home.languageEn': 'English UI',

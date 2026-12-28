@@ -69,7 +69,10 @@ export function HomePage() {
         <article className="card card-primary">
           <h3>{primaryDemo.title}</h3>
           <p className="meta">
-            {primaryDemo.paragraphs.length} paragraphs · {primaryDemo.bodyLanguage}
+            {t('home.paragraphMeta', {
+              count: primaryDemo.paragraphs.length,
+              lang: primaryDemo.bodyLanguage,
+            })}
           </p>
           <Link
             className="button"
@@ -81,7 +84,10 @@ export function HomePage() {
         <article className="card">
           <h3>{secondaryDemo.title}</h3>
           <p className="meta">
-            {secondaryDemo.paragraphs.length} paragraphs · {secondaryDemo.bodyLanguage}
+            {t('home.paragraphMeta', {
+              count: secondaryDemo.paragraphs.length,
+              lang: secondaryDemo.bodyLanguage,
+            })}
           </p>
           <Link
             className="button secondary"
