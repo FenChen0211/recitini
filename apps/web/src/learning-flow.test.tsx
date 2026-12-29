@@ -433,6 +433,9 @@ describe.each([
     expect(input).toHaveValue('');
     expect(screen.getByText('Complete step')).toBeDisabled();
     fireEvent.change(input, { target: { value: 'second' } });
+    await follow('Save & exit');
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('second');
     fireEvent.click(screen.getByText('Check'));
     fireEvent.click(screen.getByText('Complete step'));
     await screen.findByText(/1\/9 steps done/);
@@ -479,6 +482,18 @@ describe.each([
     if (!step) throw new Error('missing recall step');
     fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
     expect(await screen.findByRole('textbox')).toHaveValue('');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'unfinished retry' } });
+    await follow('Save & exit');
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('unfinished retry');
+    fireEvent.click(screen.getByText('Cannot recall'));
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    await follow('Back to route');
+    const again = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!again) throw new Error('missing recall step');
+    fireEvent.click(within(again).getByRole('link', { name: 'Retry' }));
+    expect(await screen.findByRole('textbox')).toHaveValue('');
   });
 
   it('persists ordering drafts across save and exit and resets them on retry', async () => {
@@ -504,6 +519,13 @@ describe.each([
     fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
     await screen.findByText('Submit order');
     expect(cardOrder()).toEqual(initial);
+    const move = screen.getAllByRole('button', { name: 'Move down' })[0];
+    if (!move) throw new Error('missing move button');
+    fireEvent.click(move);
+    await follow('Save & exit');
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(moved);
   });
 
   it('reveals forgotten recall after confirmation and saves once before leaving', async () => {

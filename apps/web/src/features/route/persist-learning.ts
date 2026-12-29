@@ -233,9 +233,12 @@ function mergeSessionSnapshot(
     intent === 'new-round'
       ? attachRoundForecast({ ...incoming.plan, budget }, base.completedTargetIds)
       : { ...base.plan, budget };
-  const currentTargetId = base.completedTargetIds.includes(incoming.currentTargetId)
-    ? base.currentTargetId
-    : incoming.currentTargetId;
+  const retryId = incoming.unfinishedRetries?.[incoming.currentTargetId];
+  const pausingRetry = intent === 'pause' && retryId !== undefined;
+  const currentTargetId =
+    !pausingRetry && base.completedTargetIds.includes(incoming.currentTargetId)
+      ? base.currentTargetId
+      : incoming.currentTargetId;
   const currentIndex = plan.orderedTargetIds.indexOf(currentTargetId);
   const queuePosition =
     currentTargetId === incoming.currentTargetId && currentIndex < 0
@@ -246,6 +249,9 @@ function mergeSessionSnapshot(
 
   let merged: SessionSnapshot = {
     ...base,
+    ...(pausingRetry && {
+      unfinishedRetries: { ...base.unfinishedRetries, [incoming.currentTargetId]: retryId },
+    }),
     plan,
     currentTargetId,
     queuePosition,

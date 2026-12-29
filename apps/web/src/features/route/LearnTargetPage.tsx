@@ -114,6 +114,7 @@ export function LearnTargetPage() {
     setRecallText(null);
     setForgotSaved(false);
     setPausePending(false);
+    setResumeFailed(false);
     setCompletionPending(false);
     setMessage(null);
     setSaving(false);
@@ -127,6 +128,7 @@ export function LearnTargetPage() {
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [resumeFailed, setResumeFailed] = useState(false);
   const [pausePending, setPausePending] = useState(false);
   const [completionPending, setCompletionPending] = useState(false);
   const editingLocked = saving || pausePending;
@@ -135,18 +137,26 @@ export function LearnTargetPage() {
   const [recallText, setRecallText] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!state?.snapshot.pausedAtUtc) {
+    if (!state?.snapshot.pausedAtUtc || resumeFailed || loading) {
       return;
     }
     const submittedAt = new Date().toISOString();
+    let active = true;
     void createResumeSave(
       state.record,
       state.snapshot,
       submittedAt,
     )(storage)
-      .then(() => refreshQuiet())
-      .catch(() => undefined);
-  }, [state, storage, refreshQuiet]);
+      .then(async () => {
+        if (active) await refreshQuiet();
+      })
+      .catch(() => {
+        if (active) setResumeFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [state, storage, refreshQuiet, resumeFailed, loading]);
 
   useEffect(() => {
     if (
@@ -167,15 +177,17 @@ export function LearnTargetPage() {
   }, [state, forgotSaved, pausePending, completionPending]);
 
   const retry = state && targetId ? state.snapshot.completedTargetIds.includes(targetId) : false;
-  const savedSortOrder =
-    state && targetId && !retry
-      ? state.snapshot.targetDrafts[targetId]?.submission?.orderedCardIds
+  const retryId = state && targetId ? state.snapshot.unfinishedRetries?.[targetId] : undefined;
+  const original = state && targetId ? state.snapshot.targetDrafts[targetId] : undefined;
+  const savedDraft = !retry
+    ? original
+    : retryId
+      ? (state?.snapshot.clozeRetries?.[retryId] ??
+        (original?.questionInstanceId === retryId ? original : undefined))
       : undefined;
+  const savedSortOrder = savedDraft?.submission?.orderedCardIds;
   const displayCards = cards ?? applySortOrder(initialCards, savedSortOrder);
-  const savedRecallText =
-    state && targetId && !retry
-      ? state.snapshot.targetDrafts[targetId]?.submission?.recallText
-      : undefined;
+  const savedRecallText = savedDraft?.submission?.recallText;
 
   const sessionView = state ? sessionRoundView(state.snapshot) : null;
   const displayRemainingSeconds = useMemo(() => {
@@ -242,7 +254,24 @@ export function LearnTargetPage() {
       </div>
     ) : null;
 
-  if (loading) {
+  // Finish the resume write before the exercise can issue evidence and completion writes.
+  if (resumeFailed && state?.snapshot.pausedAtUtc) {
+    return (
+      <main className="shell">
+        <p role="alert">{t('route.saveFailed')}</p>
+        <button
+          className="button"
+          type="button"
+          onClick={() => {
+            setResumeFailed(false);
+          }}
+        >
+          {t('home.retry')}
+        </button>
+      </main>
+    );
+  }
+  if (loading || state?.snapshot.pausedAtUtc) {
     return (
       <main className="shell">
         <p className="meta">…</p>
@@ -365,8 +394,8 @@ export function LearnTargetPage() {
   const isCloze = step.kind === WireframeRouteKind.ClozeStub && step.paragraphId;
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
-  const savedClozeDraft = targetId ? state.snapshot.targetDrafts[targetId] : undefined;
-  const effectiveClozeDraft = clozeDraft ?? (retry ? undefined : savedClozeDraft);
+  const savedClozeDraft = savedDraft;
+  const effectiveClozeDraft = clozeDraft ?? savedDraft;
 
   async function saveAndExit() {
     if (!state || !targetId || !step || saving) {
@@ -400,9 +429,19 @@ export function LearnTargetPage() {
           );
         } else if (isRecall && !forgotSaved) {
           const text = recallText ?? savedRecallText ?? '';
-          if (recallText !== null || (savedRecallText ?? '').trim().length > 0) {
+          if (retry || recallText !== null || (savedRecallText ?? '').trim().length > 0) {
             snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
           }
+        }
+        if (retry && !forgotSaved) {
+          const draft = isCloze ? effectiveClozeDraft : snapshot.targetDrafts[targetId];
+          snapshot = {
+            ...snapshot,
+            unfinishedRetries: {
+              ...snapshot.unfinishedRetries,
+              [targetId]: draft?.questionInstanceId ?? null,
+            },
+          };
         }
         if (!forgotSaved && snapshot.plan.budget.budgetSeconds !== null) {
           snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
@@ -479,9 +518,7 @@ export function LearnTargetPage() {
           article={state.article}
           paragraphId={step.paragraphId}
           targetId={targetId}
-          {...(!retry && state.snapshot.targetDrafts[targetId]
-            ? { initialDraft: state.snapshot.targetDrafts[targetId] }
-            : {})}
+          {...(savedDraft ? { initialDraft: savedDraft } : {})}
           disabled={editingLocked}
           onDraftChange={setClozeDraft}
           onAttemptEvidence={(draft) => {

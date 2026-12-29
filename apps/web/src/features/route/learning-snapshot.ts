@@ -203,12 +203,16 @@ export function completeSnapshotTarget(
     route: snapshot.plan.route,
     orderedTargetIds: snapshot.plan.orderedTargetIds,
   };
+  const unfinishedRetries = Object.fromEntries(
+    Object.entries(snapshot.unfinishedRetries ?? {}).filter(([id]) => id !== targetId),
+  );
   const completedTargetIds = addCompletedTarget(snapshot.completedTargetIds, targetId);
   const next = firstIncompleteTargetId(planShape, completedTargetIds) ?? targetId;
   const nextIndex = queueIndexForTargetIds(snapshot.plan.orderedTargetIds, next);
   const node = snapshot.plan.route.find((item) => item.targetId === next);
   return {
     ...snapshot,
+    ...(snapshot.unfinishedRetries && { unfinishedRetries }),
     completedTargetIds,
     currentTargetId: next,
     queuePosition: nextIndex,

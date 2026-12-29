@@ -55,6 +55,8 @@ export function sessionRoundView(snapshot: SessionSnapshot): SessionRoundView {
 
 export function resolveContinueTargetId(snapshot: SessionSnapshot): TargetId {
   const view = sessionRoundView(snapshot);
+  if (snapshot.unfinishedRetries?.[snapshot.currentTargetId] !== undefined)
+    return snapshot.currentTargetId;
   if (view.paused && !snapshot.completedTargetIds.includes(snapshot.currentTargetId)) {
     return snapshot.currentTargetId;
   }

@@ -65,7 +65,7 @@ export async function resolveContinueLearning(
       total: plan.steps.length,
       targetId,
       paused: view.paused,
-      roundEnded: view.roundEnded,
+      roundEnded: view.roundEnded && snapshot.unfinishedRetries?.[targetId] === undefined,
     };
   }
 

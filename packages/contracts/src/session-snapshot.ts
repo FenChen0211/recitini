@@ -42,6 +42,9 @@ export interface SessionSnapshot {
   readonly targetDrafts: Readonly<Record<TargetId, TargetDraftState>>;
   /** Re-practice evidence is separate from the original target's first answers. */
   readonly clozeRetries?: Readonly<Record<QuestionInstanceId, TargetDraftState>>;
+  /** Only explicit unfinished retries may restore a draft on a completed target.
+   * A null entry means the retry was paused before any input. */
+  readonly unfinishedRetries?: Readonly<Record<TargetId, QuestionInstanceId | null>>;
   readonly completedTargetIds: readonly TargetId[];
   readonly progressVersion: ProgressVersion;
   readonly pausedAtUtc?: string;
