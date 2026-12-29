@@ -149,13 +149,16 @@ export function LearnTargetPage() {
     };
   }, [state]);
 
+  const retry = state && targetId ? state.snapshot.completedTargetIds.includes(targetId) : false;
   const savedSortOrder =
-    state && targetId
+    state && targetId && !retry
       ? state.snapshot.targetDrafts[targetId]?.submission?.orderedCardIds
       : undefined;
   const displayCards = cards ?? applySortOrder(initialCards, savedSortOrder);
   const savedRecallText =
-    state && targetId ? state.snapshot.targetDrafts[targetId]?.submission?.recallText : undefined;
+    state && targetId && !retry
+      ? state.snapshot.targetDrafts[targetId]?.submission?.recallText
+      : undefined;
 
   const sessionView = state ? sessionRoundView(state.snapshot) : null;
   const displayRemainingSeconds = useMemo(() => {
@@ -330,7 +333,6 @@ export function LearnTargetPage() {
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
   const savedClozeDraft = targetId ? state.snapshot.targetDrafts[targetId] : undefined;
-  const retry = state.snapshot.completedTargetIds.includes(targetId);
   const effectiveClozeDraft = clozeDraft ?? (retry ? undefined : savedClozeDraft);
 
   async function saveAndExit() {

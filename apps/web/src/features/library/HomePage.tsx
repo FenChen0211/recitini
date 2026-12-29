@@ -106,7 +106,9 @@ export function HomePage() {
           <Link
             className="button"
             to={{
-              pathname: `/articles/${continueLearning.articleId}/learn/${encodeURIComponent(continueLearning.targetId)}`,
+              pathname: continueLearning.roundEnded
+                ? `/articles/${continueLearning.articleId}/learn`
+                : `/articles/${continueLearning.articleId}/learn/${encodeURIComponent(continueLearning.targetId)}`,
               search: withUiLanguageSearch(
                 `?cv=${encodeURIComponent(continueLearning.contentVersion)}`,
                 language,

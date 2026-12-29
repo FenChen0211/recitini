@@ -132,6 +132,26 @@ it('pauses with save and exit and resumes from home', async () => {
   await screen.findByText('Submit order');
 });
 
+it('routes an exhausted timed round through the round-end screen from home', async () => {
+  let now = Date.parse('2026-12-29T10:00:00.000Z');
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  now += 290_000;
+  submitParagraphs();
+  await screen.findByText(/This round is full/);
+  await goHome();
+  fireEvent.click(await screen.findByRole('link', { name: 'Continue learning' }));
+  await screen.findByText(/This round is full/);
+  expect(screen.queryByText('Submit order')).toBeNull();
+});
+
 it('does not redirect after leaving a pending exercise save', async () => {
   const storage = createMemoryLearnerStorage();
   await openDemo(storage);
@@ -388,6 +408,69 @@ describe.each([
     expect(Object.values(after?.clozeRetries ?? {})).toMatchObject([
       { blankDrafts: [{ text: 'second' }] },
     ]);
+  });
+
+  it('persists recall drafts across save and exit, including an explicit clear', async () => {
+    const storage = await openPractice('Paragraph recall · p1');
+    const textarea = await screen.findByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Morning light' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    const resumed = await screen.findByRole('textbox');
+    expect(resumed).toHaveValue('Morning light');
+    fireEvent.change(resumed, { target: { value: '' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+    const record = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(
+      record?.learningSnapshot?.targetDrafts['demo-en-passage:recall-stub:p1']?.submission
+        ?.recallText,
+    ).toBe('');
+  });
+
+  it('does not restore a recall draft when retrying a completed target', async () => {
+    await openPractice('Paragraph recall · p1');
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Morning light' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    const resumed = await screen.findByRole('textbox');
+    expect(resumed).toHaveValue('Morning light');
+    fireEvent.click(screen.getByText('Submit recall'));
+    fireEvent.click(await screen.findByText('Recalled independently'));
+    await screen.findByText(/1\/9 steps done/);
+    const step = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!step) throw new Error('missing recall step');
+    fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+  });
+
+  it('persists ordering drafts across save and exit and resets them on retry', async () => {
+    await openPractice('Paragraph order (full text)');
+    await screen.findByText('Submit order');
+    const cardOrder = () =>
+      screen.getAllByRole('listitem').map((item) => item.querySelector('p')?.textContent ?? '');
+    const initial = cardOrder();
+    const first = screen.getAllByRole('listitem')[0];
+    if (!first || !initial[0]) throw new Error('missing paragraph card');
+    fireEvent.click(within(first).getByRole('button', { name: 'Move down' }));
+    const moved = cardOrder();
+    expect(moved).not.toEqual(initial);
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(moved);
+    submitParagraphs();
+    await screen.findByText(/1\/9 steps done/);
+    const step = (await screen.findByText('Paragraph order (full text)')).closest('li');
+    if (!step) throw new Error('missing paragraph order step');
+    fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(initial);
   });
 
   it('reveals forgotten recall after confirmation and saves once before leaving', async () => {

@@ -58,5 +58,6 @@ describe('session snapshot saves', () => {
     );
     expect(finalRecord?.learningSnapshot?.completedTargetIds).toContain(paragraphTarget);
     expect(finalRecord?.learningSnapshot?.pausedAtUtc).toBeTruthy();
+    expect(finalRecord?.learningSnapshot?.plan.budget.usedSeconds).toBe(30);
   });
 });

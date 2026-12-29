@@ -77,7 +77,7 @@ export function RoutePage() {
   });
 
   async function persistSession(nextSnapshot: typeof snapshot, submittedAt: string) {
-    await createSnapshotSave(record, nextSnapshot, submittedAt)(storage);
+    await createSnapshotSave(record, nextSnapshot, submittedAt, 'new-round')(storage);
     reload();
   }
 

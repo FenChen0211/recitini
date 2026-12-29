@@ -11,6 +11,7 @@ export interface ContinueLearningTarget {
   readonly total: number;
   readonly targetId: TargetId;
   readonly paused: boolean;
+  readonly roundEnded: boolean;
 }
 
 export async function resolveContinueLearning(
@@ -64,6 +65,7 @@ export async function resolveContinueLearning(
       total: plan.steps.length,
       targetId,
       paused: view.paused,
+      roundEnded: view.roundEnded,
     };
   }
 

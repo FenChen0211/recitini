@@ -3,11 +3,12 @@ import {
   type LearnerSaveRecord,
   type LearnerStoragePort,
   type SaveDraftCommand,
+  type SessionBudget,
   type SessionSnapshot,
   type TargetId,
 } from '@recitini/contracts';
 import { applyQuestionDuration } from '../../session/session-round.js';
-import { clearPaused, markPaused } from '../../session/session-planner.js';
+import { attachRoundForecast, clearPaused, markPaused } from '../../session/session-planner.js';
 import {
   completeSnapshotTarget,
   learnerLocalCalendarDay,
@@ -181,10 +182,31 @@ export function createTargetDraftSave(
   };
 }
 
+type SessionSaveIntent = 'new-round' | 'pause' | 'resume';
+
+function mergeSessionBudget(
+  latestBudget: SessionBudget,
+  staleBudget: SessionBudget | undefined,
+  incomingBudget: SessionBudget,
+  intent: SessionSaveIntent,
+): SessionBudget {
+  if (intent === 'new-round') {
+    return incomingBudget;
+  }
+  if (latestBudget.budgetSeconds !== incomingBudget.budgetSeconds) {
+    return latestBudget;
+  }
+  const staleUsed =
+    staleBudget?.budgetSeconds === incomingBudget.budgetSeconds ? staleBudget.usedSeconds : 0;
+  const delta = Math.max(0, incomingBudget.usedSeconds - staleUsed);
+  return { ...latestBudget, usedSeconds: latestBudget.usedSeconds + delta };
+}
+
 function mergeSessionSnapshot(
   record: LearnerSaveRecord,
   latest: LearnerSaveRecord,
   incoming: SessionSnapshot,
+  intent: SessionSaveIntent,
 ): SessionSnapshot {
   const base = latest.learningSnapshot;
   if (!base) {
@@ -200,12 +222,33 @@ function mergeSessionSnapshot(
     throw new Error('Incompatible record generation for session save');
   }
 
+  const budget = mergeSessionBudget(
+    base.plan.budget,
+    record.learningSnapshot?.plan.budget,
+    incoming.plan.budget,
+    intent,
+  );
+  const plan =
+    intent === 'new-round'
+      ? attachRoundForecast({ ...incoming.plan, budget }, base.completedTargetIds)
+      : { ...base.plan, budget };
+  const currentTargetId = base.completedTargetIds.includes(incoming.currentTargetId)
+    ? base.currentTargetId
+    : incoming.currentTargetId;
+  const currentIndex = plan.orderedTargetIds.indexOf(currentTargetId);
+  const queuePosition =
+    currentTargetId === incoming.currentTargetId && currentIndex < 0
+      ? incoming.queuePosition
+      : currentIndex >= 0
+        ? currentIndex
+        : incoming.queuePosition;
+
   let merged: SessionSnapshot = {
     ...base,
-    plan: incoming.plan,
-    currentTargetId: incoming.currentTargetId,
-    queuePosition: incoming.queuePosition,
-    stage: incoming.stage,
+    plan,
+    currentTargetId,
+    queuePosition,
+    stage: currentTargetId === incoming.currentTargetId ? incoming.stage : base.stage,
     hintLevel: incoming.hintLevel,
     completedTargetIds: base.completedTargetIds,
   };
@@ -233,13 +276,14 @@ async function runSnapshotSave(
   record: LearnerSaveRecord,
   snapshot: SessionSnapshot,
   submittedAt: string,
+  intent: SessionSaveIntent,
 ): Promise<void> {
   const primed = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
   let effectiveRecord = record;
   let effectiveSnapshot = snapshot;
   if (primed && primed.progressVersion !== record.progressVersion) {
     effectiveRecord = primed;
-    effectiveSnapshot = mergeSessionSnapshot(record, primed, snapshot);
+    effectiveSnapshot = mergeSessionSnapshot(record, primed, snapshot, intent);
   }
 
   let command: SaveDraftCommand = {
@@ -260,7 +304,7 @@ async function runSnapshotSave(
   if (!latest) {
     throw new Error(result.conflict.message);
   }
-  const reconciled = mergeSessionSnapshot(record, latest, command.snapshot);
+  const reconciled = mergeSessionSnapshot(effectiveRecord, latest, command.snapshot, intent);
   command = {
     ...command,
     progressVersion: latest.progressVersion,
@@ -278,9 +322,10 @@ export function createSnapshotSave(
   record: LearnerSaveRecord,
   snapshot: SessionSnapshot,
   submittedAt: string,
+  intent: SessionSaveIntent = 'pause',
 ) {
   return async (storage: LearnerStoragePort) => {
-    await runSnapshotSave(storage, record, snapshot, submittedAt);
+    await runSnapshotSave(storage, record, snapshot, submittedAt, intent);
   };
 }
 
@@ -290,7 +335,7 @@ export function createPauseSave(
   submittedAt: string,
 ) {
   const paused = markPaused(snapshot, submittedAt);
-  return createSnapshotSave(record, paused, submittedAt);
+  return createSnapshotSave(record, paused, submittedAt, 'pause');
 }
 
 export function createResumeSave(
@@ -299,5 +344,5 @@ export function createResumeSave(
   submittedAt: string,
 ) {
   const resumed = clearPaused(snapshot);
-  return createSnapshotSave(record, resumed, submittedAt);
+  return createSnapshotSave(record, resumed, submittedAt, 'resume');
 }
