@@ -5,9 +5,16 @@ import { ALIGNMENT_WIREFRAME_DOCUMENT } from '../features/route/alignment-fixtur
 import { buildRecallRoundResult, summarizeRecallDiff } from './recall-wireframe.js';
 
 describe('summarizeRecallDiff', () => {
-  it('labels missing and replaced tokens', () => {
-    const notes = summarizeRecallDiff('甲段第一句。甲段第二句。', '甲段第一句。');
-    expect(notes.some((n) => n.startsWith('missing:'))).toBe(true);
+  it('keeps differences independent of interface language and preserves repeated text', () => {
+    expect(summarizeRecallDiff('甲段第一句。甲段第二句。甲段第二句。', '乙段。')).toEqual([
+      { kind: 'replaced', index: 0, expected: '甲段第一句。', actual: '乙段。' },
+      { kind: 'missing', index: 1, expected: '甲段第二句。' },
+      { kind: 'missing', index: 2, expected: '甲段第二句。' },
+    ]);
+    expect(summarizeRecallDiff('Same', 'Same extra')).toEqual([
+      { kind: 'extra', index: 1, actual: 'extra' },
+    ]);
+    expect(summarizeRecallDiff('Same', 'Same')).toEqual([]);
   });
 });
 

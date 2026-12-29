@@ -98,6 +98,10 @@ export type MessageKey =
   | 'practice.forgotConfirm'
   | 'practice.keepTrying'
   | 'practice.confirmForgot'
+  | 'practice.diffMissing'
+  | 'practice.diffExtra'
+  | 'practice.diffOriginal'
+  | 'practice.diffAnswer'
   | 'practice.recallReview'
   | 'practice.recallExact'
   | 'practice.selfPass'
@@ -202,6 +206,10 @@ const zh: Record<MessageKey, string> = {
   'practice.forgotConfirm': '确认后显示原文，并按线框规则安排复习。',
   'practice.keepTrying': '继续尝试',
   'practice.confirmForgot': '确认忘记',
+  'practice.diffMissing': '漏写',
+  'practice.diffExtra': '多写',
+  'practice.diffOriginal': '原文',
+  'practice.diffAnswer': '你的输入',
   'practice.recallReview': '对照你的输入',
   'practice.recallExact': '与原文一致',
   'practice.selfPass': '独立想起',
@@ -311,6 +319,10 @@ const en: Record<MessageKey, string> = {
   'practice.forgotConfirm': 'Shows the original text and schedules review (wireframe).',
   'practice.keepTrying': 'Keep trying',
   'practice.confirmForgot': 'Confirm forgot',
+  'practice.diffMissing': 'Missing',
+  'practice.diffExtra': 'Extra',
+  'practice.diffOriginal': 'Original',
+  'practice.diffAnswer': 'Your answer',
   'practice.recallReview': 'Compare your attempt',
   'practice.recallExact': 'Matches the original',
   'practice.selfPass': 'Recalled independently',

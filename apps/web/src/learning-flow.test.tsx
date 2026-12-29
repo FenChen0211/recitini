@@ -15,6 +15,53 @@ afterEach(() => {
   clearImportDraft();
 });
 
+it.each([
+  {
+    lang: 'zh',
+    submit: '提交回忆',
+    missing: '漏写',
+    extra: '多写',
+    replaced: '原文',
+    actual: '你的输入',
+  },
+  {
+    lang: 'en',
+    submit: 'Submit recall',
+    missing: 'Missing',
+    extra: 'Extra',
+    replaced: 'Original',
+    actual: 'Your answer',
+  },
+])(
+  'localizes recall differences without changing the English passage ($lang)',
+  async ({ lang, submit, missing, extra, replaced, actual }) => {
+    const target = encodeURIComponent(demo.id + ':recall-stub:p1');
+    const path = '/articles/' + demo.id + '/learn/' + target + '?lang=' + lang;
+    for (const [answer, label, word] of [
+      ['Dawn light', missing, 'slides'],
+      ['Morning light slides across the quiet classroom. 你好', extra, '你好'],
+    ] as const) {
+      window.history.pushState({}, '', path);
+      const app = render(<App storage={createMemoryLearnerStorage()} />);
+      fireEvent.change(await screen.findByRole('textbox'), { target: { value: answer } });
+      fireEvent.click(screen.getByText(submit));
+      const list = screen.getByRole('list');
+      expect(list).toHaveTextContent(label);
+      expect(list).toHaveTextContent(word);
+      if (answer === 'Dawn light') {
+        expect(list).toHaveTextContent(replaced);
+        expect(list).toHaveTextContent(actual);
+        expect(list).toHaveTextContent('Morning');
+        expect(list).toHaveTextContent('Dawn');
+      }
+      expect(
+        screen.getByText('Morning light slides across the quiet classroom.'),
+      ).toBeInTheDocument();
+      app.unmount();
+    }
+  },
+);
+
 async function follow(name: string) {
   fireEvent.click(await screen.findByRole('link', { name }));
 }

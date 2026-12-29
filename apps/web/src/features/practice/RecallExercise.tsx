@@ -160,7 +160,23 @@ export function RecallExercise({
           {diff.length > 0 ? (
             <ul className="list">
               {diff.map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note.index}>
+                  {note.kind === 'missing' ? (
+                    <>
+                      <strong>{t('practice.diffMissing')}</strong> <bdi>{note.expected}</bdi>
+                    </>
+                  ) : note.kind === 'extra' ? (
+                    <>
+                      <strong>{t('practice.diffExtra')}</strong> <bdi>{note.actual}</bdi>
+                    </>
+                  ) : (
+                    <>
+                      <strong>{t('practice.diffOriginal')}</strong> <bdi>{note.expected}</bdi>
+                      {' · '}
+                      <strong>{t('practice.diffAnswer')}</strong> <bdi>{note.actual}</bdi>
+                    </>
+                  )}
+                </li>
               ))}
             </ul>
           ) : (

@@ -53,11 +53,16 @@ function tokenizeForRecallDiff(text: string): string[] {
   return bySpace;
 }
 
+export type RecallDifference =
+  | { kind: 'extra'; index: number; actual: string }
+  | { kind: 'missing'; index: number; expected: string }
+  | { kind: 'replaced'; index: number; expected: string; actual: string };
+
 /** Wireframe line diff for learner recall vs paragraph excerpt. */
-export function summarizeRecallDiff(expected: string, actual: string): readonly string[] {
+export function summarizeRecallDiff(expected: string, actual: string): readonly RecallDifference[] {
   const exp = tokenizeForRecallDiff(expected);
   const got = tokenizeForRecallDiff(actual);
-  const notes: string[] = [];
+  const notes: RecallDifference[] = [];
   const max = Math.max(exp.length, got.length);
   for (let i = 0; i < max; i += 1) {
     const e = exp[i];
@@ -66,11 +71,11 @@ export function summarizeRecallDiff(expected: string, actual: string): readonly 
       continue;
     }
     if (e === undefined) {
-      notes.push(`extra:${g ?? ''}`);
+      if (g !== undefined) notes.push({ kind: 'extra', index: i, actual: g });
     } else if (g === undefined) {
-      notes.push(`missing:${e}`);
+      notes.push({ kind: 'missing', index: i, expected: e });
     } else {
-      notes.push(`replaced:${e}->${g}`);
+      notes.push({ kind: 'replaced', index: i, expected: e, actual: g });
     }
   }
   return notes;
