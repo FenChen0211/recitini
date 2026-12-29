@@ -519,6 +519,27 @@ describe.each([
     expect(record?.recallResults).toMatchObject([{ finalOutcome: 'forgot' }]);
   });
 
+  it('retries the pending recall before allowing a pause after a lost acknowledgement', async () => {
+    const storage = create();
+    const target = encodeURIComponent(demo.id + ':recall-stub:p1');
+    window.history.pushState({}, '', '/articles/' + demo.id + '/learn/' + target + '?lang=en');
+    render(<App storage={storage} />);
+    fireEvent.click(await screen.findByText('Cannot recall'));
+    const execute = storage.execute.bind(storage);
+    const writes = vi.spyOn(storage, 'execute').mockImplementationOnce(async (command) => {
+      await execute(command);
+      throw new Error('lost acknowledgement');
+    });
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText(/Morning light/);
+    expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeEnabled();
+    expect((await storage.loadRecord(demo.id, demo.contentVersion))?.recallResults).toHaveLength(1);
+  });
+
   it('does not charge forgotten recall again when saving and exiting', async () => {
     let now = Date.parse('2026-12-29T10:00:00.000Z');
     vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -657,6 +678,7 @@ describe.each([
       });
     submitParagraphs();
     await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeDisabled();
     fireEvent.click(screen.getByText('Submit order'));
     expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
     await screen.findByText(/1\/9 steps done/);

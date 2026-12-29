@@ -114,6 +114,7 @@ export function LearnTargetPage() {
     setRecallText(null);
     setForgotSaved(false);
     setPausePending(false);
+    setCompletionPending(false);
     setMessage(null);
     setSaving(false);
     // Invalidate pending callbacks on navigation, including browser Back.
@@ -127,6 +128,7 @@ export function LearnTargetPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pausePending, setPausePending] = useState(false);
+  const [completionPending, setCompletionPending] = useState(false);
   const editingLocked = saving || pausePending;
   const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
@@ -148,6 +150,7 @@ export function LearnTargetPage() {
 
   useEffect(() => {
     if (
+      completionPending ||
       pausePending ||
       forgotSaved ||
       !state ||
@@ -161,7 +164,7 @@ export function LearnTargetPage() {
     return () => {
       window.clearInterval(id);
     };
-  }, [state, forgotSaved, pausePending]);
+  }, [state, forgotSaved, pausePending, completionPending]);
 
   const retry = state && targetId ? state.snapshot.completedTargetIds.includes(targetId) : false;
   const savedSortOrder =
@@ -216,7 +219,10 @@ export function LearnTargetPage() {
   const sessionToolbar =
     state && sessionView ? (
       <div className="row session-toolbar">
-        {!pausePending && sessionView.timedSession && displayRemainingSeconds !== null ? (
+        {!completionPending &&
+        !pausePending &&
+        sessionView.timedSession &&
+        displayRemainingSeconds !== null ? (
           <p className="meta" role="status">
             {t('session.timeOnQuestion', {
               clock: formatRemainingClock(displayRemainingSeconds),
@@ -226,7 +232,7 @@ export function LearnTargetPage() {
         <button
           type="button"
           className="button secondary"
-          disabled={saving}
+          disabled={saving || completionPending}
           onClick={() => {
             void saveAndExit();
           }}
@@ -274,7 +280,10 @@ export function LearnTargetPage() {
         await navigateAfterComplete(fallback);
       }
     } catch {
-      if (exercise.current === activeExercise) setMessage(t('route.saveFailed'));
+      if (exercise.current === activeExercise) {
+        setCompletionPending(true);
+        setMessage(t('route.saveFailed'));
+      }
     } finally {
       if (exercise.current === activeExercise) setSaving(false);
     }
@@ -335,6 +344,7 @@ export function LearnTargetPage() {
           await refreshQuiet();
           if (exercise.current !== activeExercise) return;
           pauseSaveRef.current = null;
+          setCompletionPending(false);
           setForgotSaved(true);
           return;
         }
@@ -342,6 +352,7 @@ export function LearnTargetPage() {
       }
     } catch {
       if (exercise.current === activeExercise) {
+        setCompletionPending(true);
         setMessage(t('route.saveFailed'));
       }
     } finally {
@@ -412,6 +423,37 @@ export function LearnTargetPage() {
         setSaving(false);
       }
     }
+  }
+
+  // Until the original write is acknowledged, a pause could charge its elapsed
+  // time twice. Only offer a replay of the frozen completion.
+  if (completionPending) {
+    return (
+      <main className="shell">
+        {sessionToolbar}
+        <h1>{t(step.labelKey, step.labelParams)}</h1>
+        {message ? <p role="alert">{message}</p> : null}
+        <button
+          type="button"
+          className="button"
+          disabled={saving}
+          onClick={() => {
+            const pending = recallCommitRef.current;
+            if (pending) void finishRecallRound(pending.result);
+            else void finishStep();
+          }}
+        >
+          {isRecall
+            ? t('home.retry')
+            : isCloze
+              ? t('practice.completeStep')
+              : t('route.submitSort')}
+        </button>
+        <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
+          {t('route.backRoute')}
+        </Link>
+      </main>
+    );
   }
 
   const clozeReady =
