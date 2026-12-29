@@ -15,7 +15,8 @@ export function buildRecallRoundResult(input: {
   readonly firstActionAtUtc: string;
   readonly hintsUsed: boolean;
   readonly finalOutcome: RecallFinalOutcome;
-  readonly firstSubmissionOutcome?: typeof BlankFirstResult.Correct | typeof BlankFirstResult.Forgot;
+  readonly firstSubmissionOutcome?:
+    typeof BlankFirstResult.Correct | typeof BlankFirstResult.Forgot;
 }): RecallResult {
   return {
     roundId: input.roundId,

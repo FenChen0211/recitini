@@ -293,7 +293,8 @@ const en: Record<MessageKey, string> = {
   'article.bodyHiddenNote': 'Body text is hidden by default to avoid accidental peeks.',
   'article.bodyVisibleNote': 'Wireframe note: independent recall restarts after hiding (~30 min).',
   'practice.completeStep': 'Complete step',
-  'practice.clozeStubNote': 'Wireframe cloze: one blank per sentence; first attempt locks. B2 replaces rules.',
+  'practice.clozeStubNote':
+    'Wireframe cloze: one blank per sentence; first attempt locks. B2 replaces rules.',
   'practice.clozeEmpty': 'No blanks for this paragraph. Skip this step.',
   'practice.clozeInput': 'Blank {n}',
   'practice.checkBlank': 'Check',

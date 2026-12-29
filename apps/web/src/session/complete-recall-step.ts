@@ -28,9 +28,9 @@ export async function commitRecallAndCompleteTarget(
     throw new Error(recallAck.conflict.message);
   }
   const latest = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
-  const base = latest?.learningSnapshot;
-  if (!latest || !base) {
-    throw new Error('Learning snapshot missing after recall commit.');
+  if (!latest) {
+    throw new Error('Article record missing after recall commit.');
   }
+  const base = latest.learningSnapshot ?? snapshot;
   await createLearningSave(latest, base, targetId, submittedAt)(storage);
 }

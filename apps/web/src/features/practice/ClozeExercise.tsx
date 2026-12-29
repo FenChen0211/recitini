@@ -32,6 +32,8 @@ export interface ClozeExerciseProps {
   readonly initialDraft?: TargetDraftState;
   readonly disabled?: boolean;
   readonly onDraftChange: (draft: TargetDraftState) => void;
+  /** Fires when a blank's first-result becomes locked so evidence can be persisted. */
+  readonly onAttemptEvidence?: (draft: TargetDraftState) => void;
 }
 
 export function ClozeExercise({
@@ -41,6 +43,7 @@ export function ClozeExercise({
   initialDraft,
   disabled,
   onDraftChange,
+  onAttemptEvidence,
 }: ClozeExerciseProps) {
   const { t } = useUiLanguage();
   const blanks = useMemo(
@@ -71,7 +74,10 @@ export function ClozeExercise({
   const [hints, setHints] = useState(initialDraft?.consecutiveHints ?? 0);
   const [compare, setCompare] = useState(false);
 
-  function publishDraft(nextInputs: Record<string, string>, nextFirst: Record<string, BlankFirstResult>) {
+  function publishDraft(
+    nextInputs: Record<string, string>,
+    nextFirst: Record<string, BlankFirstResult>,
+  ) {
     const draft: TargetDraftState = {
       questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
       consecutiveHints: hints,
@@ -93,7 +99,15 @@ export function ClozeExercise({
       [blank.blankId]: correct ? BlankFirstResult.Correct : BlankFirstResult.Incorrect,
     };
     setFirstResults(nextFirst);
-    publishDraft(inputs, nextFirst);
+    const draft: TargetDraftState = {
+      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      consecutiveHints: hints,
+      blankDrafts: blanks.map((blank) =>
+        blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, nextFirst),
+      ),
+    };
+    onDraftChange(draft);
+    onAttemptEvidence?.(draft);
   }
 
   function handleHint() {

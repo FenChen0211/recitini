@@ -77,5 +77,7 @@ export function gradeClozeBlank(
   learnerText: string,
   bodyLanguage: string,
 ): boolean {
-  return normalizeClozeAnswer(answer, bodyLanguage) === normalizeClozeAnswer(learnerText, bodyLanguage);
+  return (
+    normalizeClozeAnswer(answer, bodyLanguage) === normalizeClozeAnswer(learnerText, bodyLanguage)
+  );
 }

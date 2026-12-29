@@ -73,6 +73,34 @@ it('does not redirect after leaving a pending exercise save', async () => {
   expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(1);
 });
 
+it('keeps cloze first-result after leaving the step', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  const clozeStep = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!clozeStep) throw new Error('missing cloze step');
+  fireEvent.click(within(clozeStep).getByRole('link'));
+  await screen.findByRole('button', { name: 'Check' });
+  const input = screen.getAllByRole('textbox')[0];
+  if (!input) throw new Error('missing cloze input');
+  fireEvent.change(input, { target: { value: 'definitely-wrong' } });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Check' })[0]!);
+  await screen.findByText('First try: incorrect');
+  await follow('Skip (no completion)');
+  const again = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!again) throw new Error('missing cloze step after skip');
+  fireEvent.click(within(again).getByRole('link'));
+  await screen.findByText('First try: incorrect');
+  const record = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(
+    record?.learningSnapshot?.targetDrafts['demo-en-passage:cloze-stub:p1']?.blankDrafts?.some(
+      (row) => row.firstResult,
+    ),
+  ).toBe(true);
+});
+
 it('hides article body until the learner shows the original', async () => {
   await openDemo();
   await follow('Skip (no completion)');

@@ -1,13 +1,15 @@
 import {
   BlankFirstResult,
   RecallFinalOutcome,
+  type RecallResult,
   type TextDocument,
 } from '@recitini/contracts';
 import { useMemo, useState } from 'react';
 
 import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
+import { learnerLocalCalendarDay } from '../route/learning-snapshot.js';
 import { excerptForRange } from '../library/segmentation-stub.js';
-import { summarizeRecallDiff } from '../../session/recall-wireframe.js';
+import { buildRecallRoundResult, summarizeRecallDiff } from '../../session/recall-wireframe.js';
 
 export type RecallPhase = 'recall' | 'confirm-forgot' | 'review' | 'self-grade';
 
@@ -15,21 +17,14 @@ export interface RecallExerciseProps {
   readonly article: TextDocument;
   readonly paragraphId: string;
   readonly disabled?: boolean;
-  readonly onForgotConfirmed: (roundId: string) => void;
-  readonly onSelfGraded: (input: {
-    readonly roundId: string;
-    readonly outcome: RecallFinalOutcome;
-    readonly hintsUsed: boolean;
-    readonly firstSubmission?: typeof BlankFirstResult.Correct | typeof BlankFirstResult.Forgot;
-  }) => void;
+  readonly onRoundCommitted: (result: RecallResult) => void;
 }
 
 export function RecallExercise({
   article,
   paragraphId,
   disabled,
-  onForgotConfirmed,
-  onSelfGraded,
+  onRoundCommitted,
 }: RecallExerciseProps) {
   const { t } = useUiLanguage();
   const paragraph = article.paragraphs.find((item) => item.id === paragraphId);
@@ -51,6 +46,26 @@ export function RecallExercise({
     () => (phase === 'review' || phase === 'self-grade' ? summarizeRecallDiff(expected, text) : []),
     [expected, phase, text],
   );
+
+  function commitRound(
+    finalOutcome: RecallFinalOutcome,
+    firstSubmission?: typeof BlankFirstResult.Correct | typeof BlankFirstResult.Forgot,
+  ) {
+    const completedAt = new Date();
+    onRoundCommitted(
+      buildRecallRoundResult({
+        roundId,
+        article,
+        paragraphId,
+        localCalendarDay: learnerLocalCalendarDay(completedAt),
+        startedAtUtc: startedAt,
+        firstActionAtUtc: firstActionAt ?? startedAt,
+        hintsUsed,
+        finalOutcome,
+        ...(firstSubmission !== undefined ? { firstSubmissionOutcome: firstSubmission } : {}),
+      }),
+    );
+  }
 
   if (!paragraph) {
     return <p className="lede">{t('practice.recallMissing')}</p>;
@@ -109,7 +124,7 @@ export function RecallExercise({
             <button
               type="button"
               onClick={() => {
-                onForgotConfirmed(roundId);
+                commitRound(RecallFinalOutcome.Forgot);
               }}
             >
               {t('practice.confirmForgot')}
@@ -134,27 +149,13 @@ export function RecallExercise({
           <div className="row">
             <button
               type="button"
-              onClick={() =>
-                onSelfGraded({
-                  roundId,
-                  outcome: RecallFinalOutcome.Independent,
-                  hintsUsed,
-                  firstSubmission: BlankFirstResult.Correct,
-                })
-              }
+              onClick={() => commitRound(RecallFinalOutcome.Independent, BlankFirstResult.Correct)}
             >
               {t('practice.selfPass')}
             </button>
             <button
               type="button"
-              onClick={() =>
-                onSelfGraded({
-                  roundId,
-                  outcome: RecallFinalOutcome.NeedsPractice,
-                  hintsUsed,
-                  firstSubmission: BlankFirstResult.Forgot,
-                })
-              }
+              onClick={() => commitRound(RecallFinalOutcome.NeedsPractice, BlankFirstResult.Forgot)}
             >
               {t('practice.selfFail')}
             </button>

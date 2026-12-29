@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { RecallFinalOutcome, type SessionSnapshot, type TargetDraftState } from '@recitini/contracts';
+import type { RecallResult, SessionSnapshot, TargetDraftState } from '@recitini/contracts';
 
 import { ClozeExercise } from '../practice/ClozeExercise.js';
 import { RecallExercise } from '../practice/RecallExercise.js';
@@ -10,9 +10,8 @@ import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
 import { buildWireframeClozeBlanks } from '../../session/cloze-wireframe.js';
 import { commitRecallAndCompleteTarget } from '../../session/complete-recall-step.js';
-import { buildRecallRoundResult } from '../../session/recall-wireframe.js';
 import { mergeTargetDraft } from './learning-snapshot.js';
-import { createLearningSave } from './persist-learning.js';
+import { createLearningSave, createTargetDraftSave } from './persist-learning.js';
 import {
   isOrderCorrect,
   moveCard,
@@ -37,7 +36,7 @@ export function LearnTargetPage() {
   );
   const routePath = articleId ? `/articles/${articleId}/learn` : '/';
 
-  const { loading, failed, state } = useArticleLearning(articleId, contentVersion);
+  const { loading, failed, state, reload } = useArticleLearning(articleId, contentVersion);
   const step = state && targetId ? findWireframeStep(state.routePlan, targetId) : undefined;
 
   const canonicalIds = useMemo(() => {
@@ -70,6 +69,7 @@ export function LearnTargetPage() {
   const [cards, setCards] = useState<SortCard[] | null>(null);
   const exercise = useRef(0);
   const saveRef = useRef<ReturnType<typeof createLearningSave> | null>(null);
+  const recallCommitRef = useRef<{ result: RecallResult; submittedAt: string } | null>(null);
 
   useLayoutEffect(() => {
     setCards(null);
@@ -79,6 +79,7 @@ export function LearnTargetPage() {
     return () => {
       exercise.current += 1;
       saveRef.current = null;
+      recallCommitRef.current = null;
     };
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
@@ -134,6 +135,52 @@ export function LearnTargetPage() {
     }
   }
 
+  async function persistClozeEvidence(draft: TargetDraftState) {
+    if (!state || !targetId) {
+      return;
+    }
+    const merged = mergeTargetDraft(state.snapshot, targetId, draft);
+    const submittedAt = new Date().toISOString();
+    try {
+      await createTargetDraftSave(state.record, merged, targetId, submittedAt)(storage);
+      reload();
+    } catch {
+      setMessage(t('route.saveFailed'));
+    }
+  }
+
+  async function finishRecallRound(result: RecallResult) {
+    if (!state || !targetId || saving) {
+      return;
+    }
+    const activeExercise = exercise.current;
+    recallCommitRef.current ??= { result, submittedAt: new Date().toISOString() };
+    const stable = recallCommitRef.current;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await commitRecallAndCompleteTarget(
+        storage,
+        state.record,
+        state.snapshot,
+        targetId,
+        stable.result,
+        stable.submittedAt,
+      );
+      if (exercise.current === activeExercise) {
+        void navigate({ pathname: routePath, search: langSearch });
+      }
+    } catch {
+      if (exercise.current === activeExercise) {
+        setMessage(t('route.saveFailed'));
+      }
+    } finally {
+      if (exercise.current === activeExercise) {
+        setSaving(false);
+      }
+    }
+  }
+
   const isCloze = step.kind === WireframeRouteKind.ClozeStub && step.paragraphId;
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
@@ -154,6 +201,7 @@ export function LearnTargetPage() {
         </p>
         <h1>{t(step.labelKey, step.labelParams)}</h1>
         <ClozeExercise
+          key={state.record.progressVersion}
           article={state.article}
           paragraphId={step.paragraphId}
           targetId={targetId}
@@ -162,6 +210,9 @@ export function LearnTargetPage() {
             : {})}
           disabled={saving}
           onDraftChange={setClozeDraft}
+          onAttemptEvidence={(draft) => {
+            void persistClozeEvidence(draft);
+          }}
         />
         {message ? <p role="alert">{message}</p> : null}
         <div className="row">
@@ -188,8 +239,6 @@ export function LearnTargetPage() {
   }
 
   if (isRecall && step.paragraphId) {
-    const paragraphId = step.paragraphId;
-    const startedAt = new Date().toISOString();
     return (
       <main className="shell">
         <p className="eyebrow">
@@ -198,68 +247,10 @@ export function LearnTargetPage() {
         <h1>{t(step.labelKey, step.labelParams)}</h1>
         <RecallExercise
           article={state.article}
-          paragraphId={paragraphId}
+          paragraphId={step.paragraphId}
           disabled={saving}
-          onForgotConfirmed={(roundId) => {
-            const result = buildRecallRoundResult({
-              roundId,
-              article: state.article,
-              paragraphId,
-              localCalendarDay: startedAt.slice(0, 10),
-              startedAtUtc: startedAt,
-              firstActionAtUtc: startedAt,
-              hintsUsed: false,
-              finalOutcome: RecallFinalOutcome.Forgot,
-            });
-            void (async () => {
-              setSaving(true);
-              try {
-                await commitRecallAndCompleteTarget(
-                  storage,
-                  state.record,
-                  state.snapshot,
-                  targetId,
-                  result,
-                  startedAt,
-                );
-                void navigate({ pathname: routePath, search: langSearch });
-              } catch {
-                setMessage(t('route.saveFailed'));
-              } finally {
-                setSaving(false);
-              }
-            })();
-          }}
-          onSelfGraded={({ roundId, outcome, hintsUsed, firstSubmission }) => {
-            const result = buildRecallRoundResult({
-              roundId,
-              article: state.article,
-              paragraphId,
-              localCalendarDay: startedAt.slice(0, 10),
-              startedAtUtc: startedAt,
-              firstActionAtUtc: startedAt,
-              hintsUsed,
-              finalOutcome: outcome,
-              ...(firstSubmission !== undefined ? { firstSubmissionOutcome: firstSubmission } : {}),
-            });
-            void (async () => {
-              setSaving(true);
-              try {
-                await commitRecallAndCompleteTarget(
-                  storage,
-                  state.record,
-                  state.snapshot,
-                  targetId,
-                  result,
-                  startedAt,
-                );
-                void navigate({ pathname: routePath, search: langSearch });
-              } catch {
-                setMessage(t('route.saveFailed'));
-              } finally {
-                setSaving(false);
-              }
-            })();
+          onRoundCommitted={(result) => {
+            void finishRecallRound(result);
           }}
         />
         {message ? <p role="alert">{message}</p> : null}

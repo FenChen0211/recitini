@@ -21,8 +21,11 @@ import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.
 
 const PLAN_VERSION = 'wireframe-route-v1';
 
-function localCalendarDay(): string {
-  return new Date().toISOString().slice(0, 10);
+export function learnerLocalCalendarDay(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 export function routePlanForArticle(article: TextDocument): WireframeRoutePlan {
@@ -59,7 +62,7 @@ export function initialLearningSnapshot(
       expectedQuestionCount: plan.orderedTargetIds.length,
       expectedTotalSeconds: plan.orderedTargetIds.length * 30,
       firstQuestionMayExceedBudget: true,
-      localCalendarDay: localCalendarDay(),
+      localCalendarDay: learnerLocalCalendarDay(),
     },
     queuePosition: 0,
     currentTargetId: firstTarget,
@@ -67,7 +70,7 @@ export function initialLearningSnapshot(
     targetDrafts: {},
     completedTargetIds: [],
     progressVersion,
-    localCalendarDay: localCalendarDay(),
+    localCalendarDay: learnerLocalCalendarDay(),
   };
 }
 

@@ -80,7 +80,9 @@ export function ArticleDetailPage() {
         <p className="lede">{t('article.focusParagraph', { id: paragraphFocus })}</p>
       ) : null}
 
-      <p className="meta">{showOriginal ? t('article.bodyVisibleNote') : t('article.bodyHiddenNote')}</p>
+      <p className="meta">
+        {showOriginal ? t('article.bodyVisibleNote') : t('article.bodyHiddenNote')}
+      </p>
       <button
         type="button"
         className="button secondary"
@@ -101,7 +103,9 @@ export function ArticleDetailPage() {
             >
               <h2>{paragraph.id}</h2>
               {showOriginal ? (
-                <p>{excerptForRange(article.bodyText, paragraph.range.start, paragraph.range.end)}</p>
+                <p>
+                  {excerptForRange(article.bodyText, paragraph.range.start, paragraph.range.end)}
+                </p>
               ) : (
                 <div className="body-placeholder" aria-hidden="true">
                   <span />
