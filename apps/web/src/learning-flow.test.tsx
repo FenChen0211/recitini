@@ -152,6 +152,35 @@ it('routes an exhausted timed round through the round-end screen from home', asy
   expect(screen.queryByText('Submit order')).toBeNull();
 });
 
+it('replays a committed pause after a lost acknowledgement without double charging', async () => {
+  let now = Date.parse('2026-12-29T10:00:00.000Z');
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  now += 60_000;
+  const execute = storage.execute.bind(storage);
+  const writes = vi
+    .spyOn(storage, 'execute')
+    .mockImplementation(execute)
+    .mockImplementationOnce(async (command) => {
+      await execute(command);
+      throw new Error('lost acknowledgement');
+    });
+  fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+  await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+  expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+  const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(paused?.learningSnapshot?.plan.budget.usedSeconds).toBe(60);
+});
+
 it('does not redirect after leaving a pending exercise save', async () => {
   const storage = createMemoryLearnerStorage();
   await openDemo(storage);

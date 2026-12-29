@@ -271,52 +271,6 @@ function mergeSessionSnapshot(
   return merged;
 }
 
-async function runSnapshotSave(
-  storage: LearnerStoragePort,
-  record: LearnerSaveRecord,
-  snapshot: SessionSnapshot,
-  submittedAt: string,
-  intent: SessionSaveIntent,
-): Promise<void> {
-  const primed = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
-  let effectiveRecord = record;
-  let effectiveSnapshot = snapshot;
-  if (primed && primed.progressVersion !== record.progressVersion) {
-    effectiveRecord = primed;
-    effectiveSnapshot = mergeSessionSnapshot(record, primed, snapshot, intent);
-  }
-
-  let command: SaveDraftCommand = {
-    kind: 'save_draft',
-    operationId: 'op-session:' + crypto.randomUUID(),
-    instanceGeneration: effectiveRecord.instanceGeneration,
-    progressVersion: effectiveRecord.progressVersion,
-    snapshot: withActivityTimestamps(effectiveSnapshot, effectiveRecord, submittedAt),
-  };
-  const result = await storage.execute(command);
-  if (result.ok) {
-    return;
-  }
-  if (result.conflict.code !== StorageConflictCode.StaleProgress) {
-    throw new Error(result.conflict.message);
-  }
-  const latest = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
-  if (!latest) {
-    throw new Error(result.conflict.message);
-  }
-  const reconciled = mergeSessionSnapshot(effectiveRecord, latest, command.snapshot, intent);
-  command = {
-    ...command,
-    progressVersion: latest.progressVersion,
-    instanceGeneration: latest.instanceGeneration,
-    snapshot: withActivityTimestamps(reconciled, latest, submittedAt),
-  };
-  const retry = await storage.execute(command);
-  if (!retry.ok) {
-    throw new Error(retry.conflict.message);
-  }
-}
-
 /** Persists session-level changes (budget, pause, round) without completing a target. */
 export function createSnapshotSave(
   record: LearnerSaveRecord,
@@ -324,8 +278,50 @@ export function createSnapshotSave(
   submittedAt: string,
   intent: SessionSaveIntent = 'pause',
 ) {
+  let command: SaveDraftCommand | null = null;
+  let baseRecord = record;
   return async (storage: LearnerStoragePort) => {
-    await runSnapshotSave(storage, record, snapshot, submittedAt, intent);
+    if (!command) {
+      const primed = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
+      let effectiveRecord = record;
+      let effectiveSnapshot = snapshot;
+      if (primed && primed.progressVersion !== record.progressVersion) {
+        effectiveRecord = primed;
+        effectiveSnapshot = mergeSessionSnapshot(record, primed, snapshot, intent);
+      }
+      baseRecord = effectiveRecord;
+      command = {
+        kind: 'save_draft',
+        operationId: 'op-session:' + crypto.randomUUID(),
+        instanceGeneration: effectiveRecord.instanceGeneration,
+        progressVersion: effectiveRecord.progressVersion,
+        snapshot: withActivityTimestamps(effectiveSnapshot, effectiveRecord, submittedAt),
+      };
+    }
+
+    const result = await storage.execute(command);
+    if (result.ok) {
+      return;
+    }
+    if (result.conflict.code !== StorageConflictCode.StaleProgress) {
+      throw new Error(result.conflict.message);
+    }
+    const latest = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
+    if (!latest) {
+      throw new Error(result.conflict.message);
+    }
+    const reconciled = mergeSessionSnapshot(baseRecord, latest, command.snapshot, intent);
+    command = {
+      ...command,
+      progressVersion: latest.progressVersion,
+      instanceGeneration: latest.instanceGeneration,
+      snapshot: withActivityTimestamps(reconciled, latest, submittedAt),
+    };
+    baseRecord = latest;
+    const retry = await storage.execute(command);
+    if (!retry.ok) {
+      throw new Error(retry.conflict.message);
+    }
   };
 }
 

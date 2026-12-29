@@ -94,6 +94,7 @@ export function LearnTargetPage() {
   const [cards, setCards] = useState<SortCard[] | null>(null);
   const exercise = useRef(0);
   const saveRef = useRef<ReturnType<typeof createLearningSave> | null>(null);
+  const pauseSaveRef = useRef<ReturnType<typeof createPauseSave> | null>(null);
   const recallCommitRef = useRef<{ result: RecallResult; submittedAt: string } | null>(null);
   const questionStartedAt = useRef(Date.now());
   const [clockTick, setClockTick] = useState(0);
@@ -114,6 +115,7 @@ export function LearnTargetPage() {
     return () => {
       exercise.current += 1;
       saveRef.current = null;
+      pauseSaveRef.current = null;
       recallCommitRef.current = null;
     };
   }, [articleId, contentVersion, targetId, storage]);
@@ -340,33 +342,40 @@ export function LearnTargetPage() {
       return;
     }
     const activeExercise = exercise.current;
-    const submittedAt = new Date().toISOString();
-    let snapshot = updateSnapshotTarget(state.snapshot, targetId);
-    if (isCloze && effectiveClozeDraft) {
-      const reconciled = reconcileTargetDraftEvidence(
-        state.snapshot.targetDrafts[targetId],
-        effectiveClozeDraft,
-      );
-      snapshot = mergeTargetDraft(snapshot, targetId, reconciled);
-    } else if (
-      (step.kind === WireframeRouteKind.ParagraphOrder ||
-        step.kind === WireframeRouteKind.SentenceOrder) &&
-      displayCards.length > 0
-    ) {
-      snapshot = mergeTargetDraft(snapshot, targetId, sortDraftFromCards(targetId, displayCards));
-    } else if (isRecall) {
-      const text = recallText ?? savedRecallText ?? '';
-      if (recallText !== null || (savedRecallText ?? '').trim().length > 0) {
-        snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
-      }
-    }
-    if (snapshot.plan.budget.budgetSeconds !== null) {
-      snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
-    }
     setSaving(true);
     setMessage(null);
     try {
-      await createPauseSave(state.record, snapshot, submittedAt)(storage);
+      if (!pauseSaveRef.current) {
+        const submittedAt = new Date().toISOString();
+        let snapshot = updateSnapshotTarget(state.snapshot, targetId);
+        if (isCloze && effectiveClozeDraft) {
+          const reconciled = reconcileTargetDraftEvidence(
+            state.snapshot.targetDrafts[targetId],
+            effectiveClozeDraft,
+          );
+          snapshot = mergeTargetDraft(snapshot, targetId, reconciled);
+        } else if (
+          (step.kind === WireframeRouteKind.ParagraphOrder ||
+            step.kind === WireframeRouteKind.SentenceOrder) &&
+          displayCards.length > 0
+        ) {
+          snapshot = mergeTargetDraft(
+            snapshot,
+            targetId,
+            sortDraftFromCards(targetId, displayCards),
+          );
+        } else if (isRecall) {
+          const text = recallText ?? savedRecallText ?? '';
+          if (recallText !== null || (savedRecallText ?? '').trim().length > 0) {
+            snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
+          }
+        }
+        if (snapshot.plan.budget.budgetSeconds !== null) {
+          snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
+        }
+        pauseSaveRef.current = createPauseSave(state.record, snapshot, submittedAt);
+      }
+      await pauseSaveRef.current(storage);
       if (exercise.current === activeExercise) {
         void navigate({ pathname: '/', search: withUiLanguageSearch('', language) });
       }
