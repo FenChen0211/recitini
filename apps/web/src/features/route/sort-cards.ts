@@ -1,4 +1,4 @@
-import type { TextDocument } from '@recitini/contracts';
+import type { TargetDraftState, TargetId, TextDocument } from '@recitini/contracts';
 
 import { excerptForRange } from '../library/segmentation-stub.js';
 
@@ -94,4 +94,47 @@ export function moveCard(cards: readonly SortCard[], index: number, direction: -
   copy[index] = atNext;
   copy[nextIndex] = atIndex;
   return copy;
+}
+
+export function applySortOrder(
+  cards: readonly SortCard[],
+  orderedIds: readonly string[] | undefined,
+) {
+  if (!orderedIds?.length || orderedIds.length !== cards.length) {
+    return [...cards];
+  }
+  const byId = new Map(cards.map((card) => [card.id, card]));
+  const ordered = orderedIds
+    .map((id) => byId.get(id))
+    .filter((card): card is SortCard => card !== undefined);
+  return ordered.length === cards.length ? ordered : [...cards];
+}
+
+export function sortDraftFromCards(
+  targetId: TargetId,
+  cards: readonly SortCard[],
+): TargetDraftState {
+  const questionInstanceId = `wireframe-sort:${targetId}`;
+  return {
+    questionInstanceId,
+    consecutiveHints: 0,
+    submission: {
+      questionInstanceId,
+      questionId: targetId,
+      orderedCardIds: cards.map((card) => card.id),
+    },
+  };
+}
+
+export function recallDraftFromText(targetId: TargetId, text: string): TargetDraftState {
+  const questionInstanceId = `wireframe-recall:${targetId}`;
+  return {
+    questionInstanceId,
+    consecutiveHints: 0,
+    submission: {
+      questionInstanceId,
+      questionId: targetId,
+      recallText: text,
+    },
+  };
 }

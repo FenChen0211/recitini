@@ -37,6 +37,7 @@ function commandFingerprint(command: StorageCommand): string {
         instanceGeneration: command.instanceGeneration,
         roundId: command.roundId,
         result: command.result,
+        completedSnapshot: command.completedSnapshot,
       });
   }
 }
@@ -341,6 +342,21 @@ export class LearnerStorageEngine implements LearnerStoragePort {
           },
         };
       }
+      const snapshot = command.completedSnapshot;
+      if (
+        snapshot &&
+        (snapshot.articleId !== command.result.articleId ||
+          snapshot.contentVersion !== command.result.contentVersion ||
+          snapshot.mode === PracticeMode.Focus)
+      ) {
+        return {
+          ok: false,
+          conflict: {
+            code: StorageConflictCode.PayloadMismatch,
+            message: 'Incompatible recall snapshot.',
+          },
+        };
+      }
       if (command.roundId !== command.result.roundId) {
         return {
           ok: false,
@@ -363,6 +379,7 @@ export class LearnerStorageEngine implements LearnerStoragePort {
       const savedVersion = nextProgressVersion(existing.progressVersion);
       const saved: LearnerSaveRecord = {
         ...existing,
+        ...(snapshot && { learningSnapshot: snapshot }),
         recallResults: [...existing.recallResults, command.result],
         progressVersion: savedVersion,
       };

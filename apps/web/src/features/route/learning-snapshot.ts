@@ -19,6 +19,7 @@ import {
   queueIndexForTargetIds,
   uniqueCompletedTargets,
 } from './route-progress.js';
+import { DEFAULT_QUESTION_ESTIMATE_SECONDS } from '../../session/session-planner.js';
 import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.js';
 
 const PLAN_VERSION = 'wireframe-route-v1';
@@ -58,10 +59,16 @@ export function reconcileTargetDraftEvidence(
       rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
     }
   }
+  const submission = incoming.submission ?? stored?.submission;
+  const feedback = incoming.feedback ?? stored?.feedback;
   return {
     questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,
     consecutiveHints: Math.max(stored?.consecutiveHints ?? 0, incoming.consecutiveHints),
-    blankDrafts: [...rows.values()],
+    ...(rows.size > 0 || incoming.blankDrafts !== undefined || stored?.blankDrafts !== undefined
+      ? { blankDrafts: [...rows.values()] }
+      : {}),
+    ...(submission !== undefined ? { submission } : {}),
+    ...(feedback !== undefined ? { feedback } : {}),
   };
 }
 
@@ -91,8 +98,22 @@ export function initialLearningSnapshot(
       scopeParagraphIds: article.paragraphs.map((p) => p.id),
       budget: { budgetSeconds: null, usedSeconds: 0 },
       perTypeEstimates: [
-        { questionType: QuestionType.ParagraphOrder, estimatedSeconds: 30 },
-        { questionType: QuestionType.SentenceOrder, estimatedSeconds: 30 },
+        {
+          questionType: QuestionType.ParagraphOrder,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.ParagraphOrder],
+        },
+        {
+          questionType: QuestionType.SentenceOrder,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.SentenceOrder],
+        },
+        {
+          questionType: QuestionType.Cloze,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.Cloze],
+        },
+        {
+          questionType: QuestionType.FullParagraphRecall,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.FullParagraphRecall],
+        },
       ],
       orderedTargetIds: plan.orderedTargetIds,
       route: plan.route,
@@ -182,12 +203,16 @@ export function completeSnapshotTarget(
     route: snapshot.plan.route,
     orderedTargetIds: snapshot.plan.orderedTargetIds,
   };
+  const unfinishedRetries = Object.fromEntries(
+    Object.entries(snapshot.unfinishedRetries ?? {}).filter(([id]) => id !== targetId),
+  );
   const completedTargetIds = addCompletedTarget(snapshot.completedTargetIds, targetId);
   const next = firstIncompleteTargetId(planShape, completedTargetIds) ?? targetId;
   const nextIndex = queueIndexForTargetIds(snapshot.plan.orderedTargetIds, next);
   const node = snapshot.plan.route.find((item) => item.targetId === next);
   return {
     ...snapshot,
+    ...(snapshot.unfinishedRetries && { unfinishedRetries }),
     completedTargetIds,
     currentTargetId: next,
     queuePosition: nextIndex,

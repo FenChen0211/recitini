@@ -71,11 +71,26 @@ export type MessageKey =
   | 'route.skipNoProgress'
   | 'route.placeholderA3'
   | 'route.retryNote'
+  | 'session.pauseFailed'
   | 'route.saveFailed'
   | 'route.saving'
   | 'route.preparing'
   | 'route.cardLabel'
   | 'route.practiceBadge'
+  | 'session.budgetHeading'
+  | 'session.minutes'
+  | 'session.unlimited'
+  | 'session.start'
+  | 'session.continueRound'
+  | 'session.continueTimedNote'
+  | 'session.remaining'
+  | 'session.timeOnQuestion'
+  | 'session.saveAndExit'
+  | 'session.roundEnded'
+  | 'session.articleComplete'
+  | 'session.anotherRound'
+  | 'session.pausedNote'
+  | 'session.resume'
   | 'article.showOriginal'
   | 'article.hideOriginal'
   | 'article.bodyHiddenNote'
@@ -181,11 +196,26 @@ const zh: Record<MessageKey, string> = {
   'route.skipNoProgress': '跳关（不记完成）',
   'route.placeholderA3': '填空与段落回忆将在 A3 接入。跳关不会增加完成进度。',
   'route.retryNote': '已完成的目标重练不会重复增加进度。',
+  'session.pauseFailed': '未能确认保存。答题已暂停，请再次点击“保存并退出”。',
   'route.saveFailed': '保存进度失败，请重试。',
   'route.saving': '保存中…',
   'route.preparing': '正在准备学习进度…',
   'route.cardLabel': '卡片 {n}',
   'route.practiceBadge': '练习',
+  'session.budgetHeading': '本轮背诵时间',
+  'session.minutes': '{n} 分钟',
+  'session.unlimited': '不限时',
+  'session.start': '开始背诵',
+  'session.continueRound': '继续本轮',
+  'session.continueTimedNote': '沿用当前限时设置，完成本关后继续按剩余时间排题。',
+  'session.remaining': '本轮约剩 {clock} · 还可练约 {count} 题',
+  'session.timeOnQuestion': '本题计时 {clock}',
+  'session.saveAndExit': '保存并退出',
+  'session.roundEnded': '本轮时间已排完，全文还没背完。可以再来一轮，沿用上次分钟数。',
+  'session.articleComplete': '全文关卡已完成！',
+  'session.anotherRound': '再来一轮',
+  'session.pausedNote': '已保存进度，随时可从首页继续。',
+  'session.resume': '继续背诵',
   'article.showOriginal': '查看原文',
   'article.hideOriginal': '收起原文',
   'article.bodyHiddenNote': '正文默认隐藏，避免误看。需要校对或导入时再展开。',
@@ -295,11 +325,27 @@ const en: Record<MessageKey, string> = {
   'route.skipNoProgress': 'Skip (no completion)',
   'route.placeholderA3': 'Cloze and recall arrive in A3. Skipping does not add progress.',
   'route.retryNote': 'Re-practicing a finished step does not increase progress twice.',
+  'session.pauseFailed': 'Save not confirmed. Editing is paused. Try Save & exit again.',
   'route.saveFailed': 'Could not save progress.',
   'route.saving': 'Saving…',
   'route.preparing': 'Preparing your learning progress…',
   'route.cardLabel': 'Card {n}',
   'route.practiceBadge': 'practice',
+  'session.budgetHeading': 'Round time',
+  'session.minutes': '{n} min',
+  'session.unlimited': 'No limit',
+  'session.start': 'Start',
+  'session.continueRound': 'Continue round',
+  'session.continueTimedNote': 'Keeps your timed budget; the next questions follow remaining time.',
+  'session.remaining': 'About {clock} left · up to {count} question(s)',
+  'session.timeOnQuestion': 'On this question {clock}',
+  'session.saveAndExit': 'Save & exit',
+  'session.roundEnded':
+    'This round is full. The text is not finished yet—start another round with the same minutes.',
+  'session.articleComplete': 'You finished every step for this text!',
+  'session.anotherRound': 'Another round',
+  'session.pausedNote': 'Progress saved. Resume anytime from home.',
+  'session.resume': 'Resume',
   'article.showOriginal': 'Show original',
   'article.hideOriginal': 'Hide original',
   'article.bodyHiddenNote': 'Body text is hidden by default to avoid accidental peeks.',

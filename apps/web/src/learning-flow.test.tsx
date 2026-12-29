@@ -64,7 +64,12 @@ it.each([
 );
 
 async function follow(name: string) {
-  fireEvent.click(await screen.findByRole('link', { name }));
+  const link = await screen.findByRole('link', { name }).catch(() => null);
+  if (link) {
+    fireEvent.click(link);
+    return;
+  }
+  fireEvent.click(await screen.findByRole('button', { name }));
 }
 
 async function openDemo(storage = createMemoryLearnerStorage()) {
@@ -94,6 +99,91 @@ async function goHome() {
   await follow('Article');
   await follow('Back to home');
 }
+
+it('auto-advances timed rounds using persisted progress', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  submitParagraphs();
+  await screen.findByText('Sentence order · p2');
+  expect(screen.queryByText('Paragraph order (full text)')).toBeNull();
+});
+
+it('pauses with save and exit and resumes from home', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Save & exit' }));
+  await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+  const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(paused?.learningSnapshot?.pausedAtUtc).toBeTruthy();
+  expect(paused?.learningSnapshot?.plan.budget.budgetSeconds).toBe(300);
+  await follow('Resume');
+  await screen.findByText('Submit order');
+});
+
+it('routes an exhausted timed round through the round-end screen from home', async () => {
+  let now = Date.parse('2026-12-29T10:00:00.000Z');
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  now += 290_000;
+  submitParagraphs();
+  await screen.findByText(/This round is full/);
+  await goHome();
+  fireEvent.click(await screen.findByRole('link', { name: 'Continue learning' }));
+  await screen.findByText(/This round is full/);
+  expect(screen.queryByText('Submit order')).toBeNull();
+});
+
+it('replays a committed pause after a lost acknowledgement without double charging', async () => {
+  let now = Date.parse('2026-12-29T10:00:00.000Z');
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  now += 60_000;
+  const execute = storage.execute.bind(storage);
+  const writes = vi
+    .spyOn(storage, 'execute')
+    .mockImplementation(execute)
+    .mockImplementationOnce(async (command) => {
+      await execute(command);
+      throw new Error('lost acknowledgement');
+    });
+  fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Editing is paused');
+  expect(screen.getByRole('button', { name: 'Submit order' })).toBeDisabled();
+  for (const button of screen.getAllByRole('button', { name: /Move/ }))
+    expect(button).toBeDisabled();
+  now += 10_000;
+  fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+  await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+  expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+  const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(paused?.learningSnapshot?.plan.budget.usedSeconds).toBe(60);
+});
 
 it('does not redirect after leaving a pending exercise save', async () => {
   const storage = createMemoryLearnerStorage();
@@ -215,8 +305,7 @@ it('resumes the same English demo after switching to Chinese', async () => {
   await screen.findByRole('link', { name: 'Continue learning' });
   fireEvent.click(screen.getByText('中文界面'));
   await follow('继续学习');
-  await screen.findByText('已完成 1/9 关 · 推荐第 2 关');
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(demo.title);
+  await screen.findByText('句子排序 · p2');
 });
 
 it('resumes an imported article after the first practice', async () => {
@@ -235,8 +324,7 @@ it('resumes an imported article after the first practice', async () => {
   submitParagraphs([/One\./, /Three\./]);
   await goHome();
   await follow('Continue learning');
-  await screen.findByText(/1\/\d+ steps done/);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My notes');
+  await screen.findByText(/Sentence order · p/);
 });
 
 describe.each([
@@ -345,6 +433,9 @@ describe.each([
     expect(input).toHaveValue('');
     expect(screen.getByText('Complete step')).toBeDisabled();
     fireEvent.change(input, { target: { value: 'second' } });
+    await follow('Save & exit');
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('second');
     fireEvent.click(screen.getByText('Check'));
     fireEvent.click(screen.getByText('Complete step'));
     await screen.findByText(/1\/9 steps done/);
@@ -353,6 +444,88 @@ describe.each([
     expect(Object.values(after?.clozeRetries ?? {})).toMatchObject([
       { blankDrafts: [{ text: 'second' }] },
     ]);
+  });
+
+  it('persists recall drafts across save and exit, including an explicit clear', async () => {
+    const storage = await openPractice('Paragraph recall · p1');
+    const textarea = await screen.findByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'Morning light' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    const resumed = await screen.findByRole('textbox');
+    expect(resumed).toHaveValue('Morning light');
+    fireEvent.change(resumed, { target: { value: '' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+    const record = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(
+      record?.learningSnapshot?.targetDrafts['demo-en-passage:recall-stub:p1']?.submission
+        ?.recallText,
+    ).toBe('');
+  });
+
+  it('does not restore a recall draft when retrying a completed target', async () => {
+    await openPractice('Paragraph recall · p1');
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Morning light' } });
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    const resumed = await screen.findByRole('textbox');
+    expect(resumed).toHaveValue('Morning light');
+    fireEvent.click(screen.getByText('Submit recall'));
+    fireEvent.click(await screen.findByText('Recalled independently'));
+    await screen.findByText(/1\/9 steps done/);
+    const step = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!step) throw new Error('missing recall step');
+    fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'unfinished retry' } });
+    await follow('Save & exit');
+    await follow('Resume');
+    expect(await screen.findByRole('textbox')).toHaveValue('unfinished retry');
+    fireEvent.click(screen.getByText('Cannot recall'));
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    await follow('Back to route');
+    const again = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!again) throw new Error('missing recall step');
+    fireEvent.click(within(again).getByRole('link', { name: 'Retry' }));
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+  });
+
+  it('persists ordering drafts across save and exit and resets them on retry', async () => {
+    await openPractice('Paragraph order (full text)');
+    await screen.findByText('Submit order');
+    const cardOrder = () =>
+      screen.getAllByRole('listitem').map((item) => item.querySelector('p')?.textContent ?? '');
+    const initial = cardOrder();
+    const first = screen.getAllByRole('listitem')[0];
+    if (!first || !initial[0]) throw new Error('missing paragraph card');
+    fireEvent.click(within(first).getByRole('button', { name: 'Move down' }));
+    const moved = cardOrder();
+    expect(moved).not.toEqual(initial);
+    await follow('Save & exit');
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(moved);
+    submitParagraphs();
+    await screen.findByText(/1\/9 steps done/);
+    const step = (await screen.findByText('Paragraph order (full text)')).closest('li');
+    if (!step) throw new Error('missing paragraph order step');
+    fireEvent.click(within(step).getByRole('link', { name: 'Retry' }));
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(initial);
+    const move = screen.getAllByRole('button', { name: 'Move down' })[0];
+    if (!move) throw new Error('missing move button');
+    fireEvent.click(move);
+    await follow('Save & exit');
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    expect(cardOrder()).toEqual(moved);
   });
 
   it('reveals forgotten recall after confirmation and saves once before leaving', async () => {
@@ -366,6 +539,67 @@ describe.each([
     await screen.findByText(/1\/9 steps done/);
     const record = await storage.loadRecord(demo.id, demo.contentVersion);
     expect(record?.recallResults).toMatchObject([{ finalOutcome: 'forgot' }]);
+  });
+
+  it('retries the pending recall before allowing a pause after a lost acknowledgement', async () => {
+    const storage = create();
+    const target = encodeURIComponent(demo.id + ':recall-stub:p1');
+    window.history.pushState({}, '', '/articles/' + demo.id + '/learn/' + target + '?lang=en');
+    render(<App storage={storage} />);
+    fireEvent.click(await screen.findByText('Cannot recall'));
+    const execute = storage.execute.bind(storage);
+    const writes = vi.spyOn(storage, 'execute').mockImplementationOnce(async (command) => {
+      await execute(command);
+      throw new Error('lost acknowledgement');
+    });
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText(/Morning light/);
+    expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeEnabled();
+    expect((await storage.loadRecord(demo.id, demo.contentVersion))?.recallResults).toHaveLength(1);
+  });
+
+  it('does not charge forgotten recall again when saving and exiting', async () => {
+    let now = Date.parse('2026-12-29T10:00:00.000Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const storage = create();
+    window.history.pushState({}, '', '/?lang=en');
+    render(<App storage={storage} />);
+    await follow('Open paragraph 2');
+    await follow('Learning route');
+    fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await screen.findByText('Submit order');
+    now += 30_000;
+    submitParagraphs();
+    await screen.findByText('Sentence order · p2');
+    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    await follow('Skip (no completion)');
+    const step = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!step) throw new Error('missing recall step');
+    fireEvent.click(within(step).getByRole('link'));
+    const forgot = await screen.findByText('Cannot recall');
+    now += 60_000;
+    fireEvent.click(forgot);
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    const settled = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(settled?.learningSnapshot?.plan.budget.usedSeconds).toBe(90);
+    now += 5_000;
+    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(paused?.learningSnapshot?.plan.budget.usedSeconds).toBe(90);
+    expect(paused?.learningSnapshot?.currentTargetId).toBe(
+      settled?.learningSnapshot?.currentTargetId,
+    );
+    expect(paused?.recallResults).toHaveLength(1);
   });
 
   it('resumes the most recently practiced article across remounts, regardless of title', async () => {
@@ -391,7 +625,7 @@ describe.each([
     window.history.pushState({}, '', '/?lang=zh');
     render(<App storage={storage} />);
     await follow('继续学习');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Z notes');
+    await screen.findByText(/句子排序 · p/);
   });
 
   it.each([false, true])(
@@ -466,6 +700,7 @@ describe.each([
       });
     submitParagraphs();
     await screen.findByRole('alert');
+    expect(screen.getByRole('button', { name: 'Save & exit' })).toBeDisabled();
     fireEvent.click(screen.getByText('Submit order'));
     expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
     await screen.findByText(/1\/9 steps done/);

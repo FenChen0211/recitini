@@ -54,7 +54,7 @@ export function ClozeExercise({
   );
 
   const [questionInstanceId] = useState(() =>
-    retry
+    retry && !initialDraft
       ? `retry-${targetId}-${crypto.randomUUID()}`
       : (initialDraft?.questionInstanceId ?? `qi-${targetId}`),
   );
