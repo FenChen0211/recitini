@@ -104,6 +104,38 @@ it('keeps cloze first-result after leaving the step', async () => {
   ).toBe(true);
 });
 
+it('enables cloze completion after resuming a fully checked step', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  const clozeStep = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!clozeStep) throw new Error('missing cloze step');
+  fireEvent.click(within(clozeStep).getByRole('link'));
+  await screen.findByRole('button', { name: 'Check' });
+
+  const inputs = screen.getAllByRole('textbox');
+  for (const [index, input] of inputs.entries()) {
+    fireEvent.change(input, { target: { value: `answer-${index}` } });
+    const checkButtons = screen.getAllByRole('button', { name: 'Check' });
+    const check = checkButtons[index];
+    if (!check) throw new Error('missing check button');
+    fireEvent.click(check);
+    await screen.findByText(/First try:/);
+  }
+
+  const complete = screen.getByRole('button', { name: 'Complete step' });
+  expect(complete).not.toHaveAttribute('disabled');
+
+  await follow('Skip (no completion)');
+  const again = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!again) throw new Error('missing cloze step after skip');
+  fireEvent.click(within(again).getByRole('link'));
+  await screen.findByRole('button', { name: 'Complete step' });
+  expect(screen.getByRole('button', { name: 'Complete step' })).not.toHaveAttribute('disabled');
+});
+
 it('hides article body until the learner shows the original', async () => {
   await openDemo();
   await follow('Skip (no completion)');

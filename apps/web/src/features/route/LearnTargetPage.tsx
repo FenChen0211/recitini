@@ -10,7 +10,7 @@ import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
 import { buildWireframeClozeBlanks } from '../../session/cloze-wireframe.js';
 import { commitRecallAndCompleteTarget } from '../../session/complete-recall-step.js';
-import { mergeTargetDraft } from './learning-snapshot.js';
+import { mergeTargetDraft, reconcileTargetDraftEvidence } from './learning-snapshot.js';
 import { createLearningSave, createTargetDraftSave } from './persist-learning.js';
 import {
   isOrderCorrect,
@@ -135,11 +135,18 @@ export function LearnTargetPage() {
     if (!state || !targetId) {
       return;
     }
-    const merged = mergeTargetDraft(state.snapshot, targetId, draft);
     const submittedAt = new Date().toISOString();
     try {
-      await createTargetDraftSave(state.record, merged, targetId, submittedAt)(storage);
+      const latest = await storage.loadRecord(state.article.id, state.article.contentVersion);
+      const record = latest ?? state.record;
+      const base = latest?.learningSnapshot ?? state.snapshot;
+      const reconciledDraft = reconcileTargetDraftEvidence(base.targetDrafts[targetId], draft);
+      const merged = mergeTargetDraft(base, targetId, reconciledDraft);
+      await createTargetDraftSave(record, merged, targetId, submittedAt)(storage);
       await refreshQuiet();
+      setClozeDraft((current) =>
+        reconcileTargetDraftEvidence(reconciledDraft, current ?? draft),
+      );
     } catch {
       setMessage(t('route.saveFailed'));
     }
@@ -180,10 +187,13 @@ export function LearnTargetPage() {
   const isCloze = step.kind === WireframeRouteKind.ClozeStub && step.paragraphId;
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
+  const savedClozeDraft = targetId ? state.snapshot.targetDrafts[targetId] : undefined;
+  const effectiveClozeDraft = clozeDraft ?? savedClozeDraft;
+
   const clozeReady =
     isCloze && targetId && step.paragraphId
       ? buildWireframeClozeBlanks(state.article, step.paragraphId, targetId).every((blank) =>
-          clozeDraft?.blankDrafts?.some(
+          effectiveClozeDraft?.blankDrafts?.some(
             (item) => item.blankId === blank.blankId && item.firstResult,
           ),
         )
@@ -216,10 +226,14 @@ export function LearnTargetPage() {
             className="button"
             disabled={saving || !clozeReady}
             onClick={() => {
-              if (!clozeDraft) {
+              if (!effectiveClozeDraft) {
                 return;
               }
-              const merged = mergeTargetDraft(state.snapshot, targetId, clozeDraft);
+              const reconciled = reconcileTargetDraftEvidence(
+                savedClozeDraft,
+                effectiveClozeDraft,
+              );
+              const merged = mergeTargetDraft(state.snapshot, targetId, reconciled);
               void finishStep(merged);
             }}
           >

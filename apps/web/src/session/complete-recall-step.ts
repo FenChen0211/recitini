@@ -35,8 +35,7 @@ async function commitRecall(
 
   const latest = await storage.loadRecord(result.articleId, result.contentVersion);
   if (
-    !latest ||
-    latest.instanceGeneration !== record.instanceGeneration ||
+    latest?.instanceGeneration !== record.instanceGeneration ||
     latest.article.id !== result.articleId ||
     latest.article.contentVersion !== result.contentVersion
   ) {
