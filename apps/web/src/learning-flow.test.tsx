@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createMemoryLearnerStorage,
   createIndexedDbLearnerStorage,
 } from './adapters/storage/index.js';
+import { buildWireframeClozeBlanks } from './session/cloze-wireframe.js';
 import { App } from './App.js';
 import { DEMO_EN_DOCUMENT as demo } from './features/library/demo-articles.js';
 import { clearImportDraft } from './features/library/import-draft.js';
@@ -256,6 +257,53 @@ describe.each([
     fireEvent.click(within(step).getByRole('link'));
     return storage;
   }
+
+  it('shows each cloze answer only on comparison and preserves the wrong first attempt', async () => {
+    const storage = await openPractice('Cloze window · p3');
+    const target = 'demo-en-passage:cloze-stub:p3';
+    const blanks = buildWireframeClozeBlanks(demo, 'p3', target);
+    const rows = await screen.findAllByRole('listitem');
+    const [first, second] = rows;
+    if (!first || !second || !blanks[1]) throw new Error('missing blanks');
+    const input = within(first).getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'wrong' } });
+    fireEvent.click(within(first).getByText('Check'));
+    expect(screen.queryByText('Correct answer')).toBeNull();
+    fireEvent.click(screen.getByText('View comparison'));
+    expect(input).toHaveValue('wrong');
+    expect(input).toBeDisabled();
+    for (const [index, row] of rows.entries()) {
+      const blank = blanks[index];
+      if (!blank) throw new Error('missing blank');
+      expect(within(row).getByText('Correct answer')).toBeInTheDocument();
+      expect(within(row).getByText(blank.answer)).toBeInTheDocument();
+    }
+    const saved = async () =>
+      (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot?.targetDrafts[
+        target
+      ]?.blankDrafts;
+    await waitFor(async () => {
+      expect(await saved()).toMatchObject([
+        { firstResult: 'incorrect', revealed: true, text: 'wrong' },
+        { revealed: true },
+      ]);
+    });
+    cleanup();
+    window.history.replaceState({}, '', window.location.pathname + '?lang=zh');
+    render(<App storage={storage} />);
+    const resumed = (await screen.findAllByRole('listitem'))[1];
+    if (!resumed) throw new Error('missing resumed blank');
+    expect(screen.queryByText('正确答案')).toBeNull();
+    fireEvent.change(within(resumed).getByRole('textbox'), { target: { value: blanks[1].answer } });
+    fireEvent.click(within(resumed).getByText('检查'));
+    expect(within(resumed).getByText('首次：提示后答对')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('查看对照'));
+    expect(within(resumed).getByText('正确答案')).toBeInTheDocument();
+    expect(within(resumed).getByText(blanks[1].answer)).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await saved())?.[1]?.firstResult).toBe('hinted');
+    });
+  });
 
   it('starts an editable cloze retry without replacing confirmed evidence', async () => {
     const storage = await openPractice('Cloze window · p1');

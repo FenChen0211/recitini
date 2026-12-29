@@ -86,6 +86,8 @@ export type MessageKey =
   | 'practice.clozeInput'
   | 'practice.checkBlank'
   | 'practice.firstCorrect'
+  | 'practice.correctAnswer'
+  | 'practice.firstHinted'
   | 'practice.firstIncorrect'
   | 'practice.hint'
   | 'practice.viewComparison'
@@ -194,6 +196,8 @@ const zh: Record<MessageKey, string> = {
   'practice.clozeInput': '填空 {n}',
   'practice.checkBlank': '检查',
   'practice.firstCorrect': '首次：正确',
+  'practice.correctAnswer': '正确答案',
+  'practice.firstHinted': '首次：提示后答对',
   'practice.firstIncorrect': '首次：错误',
   'practice.hint': '提示（{count}）',
   'practice.viewComparison': '查看对照',
@@ -307,6 +311,8 @@ const en: Record<MessageKey, string> = {
   'practice.clozeInput': 'Blank {n}',
   'practice.checkBlank': 'Check',
   'practice.firstCorrect': 'First try: correct',
+  'practice.correctAnswer': 'Correct answer',
+  'practice.firstHinted': 'First try: correct with help',
   'practice.firstIncorrect': 'First try: incorrect',
   'practice.hint': 'Hint ({count})',
   'practice.viewComparison': 'View comparison',

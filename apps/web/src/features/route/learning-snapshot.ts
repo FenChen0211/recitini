@@ -50,7 +50,7 @@ export function reconcileTargetDraftEvidence(
       });
       continue;
     }
-    rows.set(row.blankId, row);
+    rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
   }
   return {
     questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,

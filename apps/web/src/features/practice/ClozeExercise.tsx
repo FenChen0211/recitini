@@ -33,7 +33,7 @@ export interface ClozeExerciseProps {
   readonly initialDraft?: TargetDraftState;
   readonly disabled?: boolean;
   readonly onDraftChange: (draft: TargetDraftState) => void;
-  /** Fires when a blank's first-result becomes locked so evidence can be persisted. */
+  /** Persist confirmed first attempts and answer reveals independently of completion. */
   readonly onAttemptEvidence?: (draft: TargetDraftState) => void;
 }
 
@@ -81,18 +81,22 @@ export function ClozeExercise({
   const [hints, setHints] = useState(initialDraft?.consecutiveHints ?? 0);
   const [compare, setCompare] = useState(false);
 
+  const revealed = compare || initialDraft?.blankDrafts?.some((row) => row.revealed) === true;
+
   function publishDraft(
     nextInputs: Record<string, string>,
     nextFirst: Record<string, BlankFirstResult>,
+    showAnswers = revealed,
   ) {
     const draft: TargetDraftState = {
       questionInstanceId,
       consecutiveHints: hints,
       blankDrafts: blanks.map((blank) =>
-        blankDraftRow(blank, nextInputs[blank.blankId] ?? '', compare, nextFirst),
+        blankDraftRow(blank, nextInputs[blank.blankId] ?? '', showAnswers, nextFirst),
       ),
     };
     onDraftChange(draft);
+    return draft;
   }
 
   function handleCheck(blank: WireframeClozeBlank) {
@@ -103,17 +107,14 @@ export function ClozeExercise({
     const correct = gradeClozeBlank(blank.answer, text, article.bodyLanguage);
     const nextFirst = {
       ...firstResults,
-      [blank.blankId]: correct ? BlankFirstResult.Correct : BlankFirstResult.Incorrect,
+      [blank.blankId]: !correct
+        ? BlankFirstResult.Incorrect
+        : revealed
+          ? BlankFirstResult.Hinted
+          : BlankFirstResult.Correct,
     };
     setFirstResults(nextFirst);
-    const draft: TargetDraftState = {
-      questionInstanceId,
-      consecutiveHints: hints,
-      blankDrafts: blanks.map((blank) =>
-        blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, nextFirst),
-      ),
-    };
-    onDraftChange(draft);
+    const draft = publishDraft(inputs, nextFirst);
     onAttemptEvidence?.(draft);
   }
 
@@ -124,7 +125,7 @@ export function ClozeExercise({
       questionInstanceId,
       consecutiveHints: nextHints,
       blankDrafts: blanks.map((blank) =>
-        blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, firstResults),
+        blankDraftRow(blank, inputs[blank.blankId] ?? '', revealed, firstResults),
       ),
     });
   }
@@ -151,6 +152,11 @@ export function ClozeExercise({
               }}
             />
             <span>{blank.suffix}</span>
+            {compare && (
+              <p className="meta">
+                <strong>{t('practice.correctAnswer')}</strong> <bdi>{blank.answer}</bdi>
+              </p>
+            )}
             <div className="row">
               <button
                 type="button"
@@ -165,7 +171,9 @@ export function ClozeExercise({
                 <span className="meta">
                   {firstResults[blank.blankId] === BlankFirstResult.Correct
                     ? t('practice.firstCorrect')
-                    : t('practice.firstIncorrect')}
+                    : firstResults[blank.blankId] === BlankFirstResult.Hinted
+                      ? t('practice.firstHinted')
+                      : t('practice.firstIncorrect')}
                 </span>
               ) : null}
             </div>
@@ -178,10 +186,11 @@ export function ClozeExercise({
         </button>
         <button
           type="button"
-          disabled={disabled}
+          disabled={compare || (disabled ?? false)}
           onClick={() => {
             setCompare(true);
-            publishDraft(inputs, firstResults);
+            const draft = publishDraft(inputs, firstResults, true);
+            onAttemptEvidence?.(draft);
           }}
         >
           {t('practice.viewComparison')}
