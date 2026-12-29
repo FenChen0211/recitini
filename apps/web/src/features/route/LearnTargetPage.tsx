@@ -171,8 +171,7 @@ export function LearnTargetPage() {
     }
     await refreshQuiet();
     const latest = await storage.loadRecord(state.article.id, state.article.contentVersion);
-    const snapshot =
-      latest !== null ? snapshotFromRecord(latest, state.article) : fallbackSnapshot;
+    const snapshot = latest !== null ? snapshotFromRecord(latest, state.article) : fallbackSnapshot;
     const nav = learnNavigationAfterComplete(snapshot);
     if (nav.kind === 'next_target' && nav.targetId) {
       const nextTargetId = nav.targetId;
