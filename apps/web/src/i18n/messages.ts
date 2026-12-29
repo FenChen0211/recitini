@@ -337,7 +337,8 @@ const en: Record<MessageKey, string> = {
   'session.remaining': 'About {clock} left · up to {count} question(s)',
   'session.timeOnQuestion': 'On this question {clock}',
   'session.saveAndExit': 'Save & exit',
-  'session.roundEnded': 'This round is full. The text is not finished yet—start another round with the same minutes.',
+  'session.roundEnded':
+    'This round is full. The text is not finished yet—start another round with the same minutes.',
   'session.articleComplete': 'You finished every step for this text!',
   'session.anotherRound': 'Another round',
   'session.pausedNote': 'Progress saved. Resume anytime from home.',

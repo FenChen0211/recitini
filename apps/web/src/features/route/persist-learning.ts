@@ -7,7 +7,7 @@ import {
   type TargetId,
 } from '@recitini/contracts';
 import { applyQuestionDuration } from '../../session/session-round.js';
-import { markPaused, clearPaused } from '../../session/session-planner.js';
+import { clearPaused, markPaused } from '../../session/session-planner.js';
 import {
   completeSnapshotTarget,
   learnerLocalCalendarDay,
@@ -178,18 +178,73 @@ export function createTargetDraftSave(
   };
 }
 
+function mergeSessionSnapshot(
+  record: LearnerSaveRecord,
+  latest: LearnerSaveRecord,
+  incoming: SessionSnapshot,
+): SessionSnapshot {
+  const base = latest.learningSnapshot;
+  if (!base) {
+    throw new Error('Learning snapshot missing on retry');
+  }
+  if (
+    latest.instanceGeneration !== record.instanceGeneration ||
+    base.articleId !== incoming.articleId ||
+    base.contentVersion !== incoming.contentVersion ||
+    base.mode !== incoming.mode ||
+    base.plan.planVersion !== incoming.plan.planVersion
+  ) {
+    throw new Error('Incompatible record generation for session save');
+  }
+
+  let merged: SessionSnapshot = {
+    ...base,
+    plan: incoming.plan,
+    currentTargetId: incoming.currentTargetId,
+    queuePosition: incoming.queuePosition,
+    stage: incoming.stage,
+    hintLevel: incoming.hintLevel,
+    completedTargetIds: base.completedTargetIds,
+  };
+  merged = incoming.pausedAtUtc ? markPaused(merged, incoming.pausedAtUtc) : clearPaused(merged);
+
+  for (const [targetKey, draft] of Object.entries(incoming.targetDrafts)) {
+    merged = mergeTargetDraft(
+      merged,
+      targetKey,
+      reconcileTargetDraftEvidence(merged.targetDrafts[targetKey], draft),
+    );
+  }
+  if (incoming.clozeRetries) {
+    const retries = { ...merged.clozeRetries };
+    for (const [id, retry] of Object.entries(incoming.clozeRetries)) {
+      retries[id] = reconcileTargetDraftEvidence(retries[id], retry);
+    }
+    merged = { ...merged, clozeRetries: retries };
+  }
+  return merged;
+}
+
 async function runSnapshotSave(
   storage: LearnerStoragePort,
   record: LearnerSaveRecord,
   snapshot: SessionSnapshot,
   submittedAt: string,
 ): Promise<void> {
-  const command: SaveDraftCommand = {
+  const primed = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
+  let effectiveRecord = record;
+  let effectiveSnapshot = snapshot;
+  if (primed && primed.progressVersion !== record.progressVersion) {
+    effectiveRecord = primed;
+    effectiveSnapshot = mergeSessionSnapshot(record, primed, snapshot);
+  }
+
+  let command: SaveDraftCommand = {
     kind: 'save_draft',
     operationId: 'op-session:' + crypto.randomUUID(),
-    instanceGeneration: record.instanceGeneration,
-    progressVersion: record.progressVersion,
-    snapshot: withActivityTimestamps(snapshot, record, submittedAt),
+    instanceGeneration: effectiveRecord.instanceGeneration,
+    progressVersion: effectiveRecord.progressVersion,
+    snapshot: withActivityTimestamps(effectiveSnapshot, effectiveRecord, submittedAt),
   };
   const result = await storage.execute(command);
   if (result.ok) {
@@ -202,30 +257,44 @@ async function runSnapshotSave(
   if (!latest) {
     throw new Error(result.conflict.message);
   }
-  const retry = await storage.execute({
+  const reconciled = mergeSessionSnapshot(record, latest, command.snapshot);
+  command = {
     ...command,
     progressVersion: latest.progressVersion,
     instanceGeneration: latest.instanceGeneration,
-    snapshot: withActivityTimestamps(snapshot, latest, submittedAt),
-  });
+    snapshot: withActivityTimestamps(reconciled, latest, submittedAt),
+  };
+  const retry = await storage.execute(command);
   if (!retry.ok) {
     throw new Error(retry.conflict.message);
   }
 }
 
 /** Persists session-level changes (budget, pause, round) without completing a target. */
-export function createSnapshotSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+export function createSnapshotSave(
+  record: LearnerSaveRecord,
+  snapshot: SessionSnapshot,
+  submittedAt: string,
+) {
   return async (storage: LearnerStoragePort) => {
     await runSnapshotSave(storage, record, snapshot, submittedAt);
   };
 }
 
-export function createPauseSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+export function createPauseSave(
+  record: LearnerSaveRecord,
+  snapshot: SessionSnapshot,
+  submittedAt: string,
+) {
   const paused = markPaused(snapshot, submittedAt);
   return createSnapshotSave(record, paused, submittedAt);
 }
 
-export function createResumeSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+export function createResumeSave(
+  record: LearnerSaveRecord,
+  snapshot: SessionSnapshot,
+  submittedAt: string,
+) {
   const resumed = clearPaused(snapshot);
   return createSnapshotSave(record, resumed, submittedAt);
 }

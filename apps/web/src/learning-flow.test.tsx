@@ -100,6 +100,20 @@ async function goHome() {
   await follow('Back to home');
 }
 
+it('auto-advances timed rounds using persisted progress', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  submitParagraphs();
+  await screen.findByText('Sentence order · p2');
+  expect(screen.queryByText('Paragraph order (full text)')).toBeNull();
+});
+
 it('pauses with save and exit and resumes from home', async () => {
   const storage = createMemoryLearnerStorage();
   window.history.pushState({}, '', '/?lang=en');

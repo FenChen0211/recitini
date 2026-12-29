@@ -68,7 +68,10 @@ export function resolveContinueTargetId(snapshot: SessionSnapshot): TargetId {
   );
 }
 
-export function applyQuestionDuration(snapshot: SessionSnapshot, activeSeconds: number): SessionSnapshot {
+export function applyQuestionDuration(
+  snapshot: SessionSnapshot,
+  activeSeconds: number,
+): SessionSnapshot {
   const rounded = Math.max(0, Math.round(activeSeconds));
   const budget = applyActiveSeconds(snapshot.plan.budget, rounded);
   const plan = attachRoundForecast(

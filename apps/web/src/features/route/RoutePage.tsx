@@ -161,7 +161,12 @@ export function RoutePage() {
         <section className="panel">
           <p className="lede">{t('session.roundEnded')}</p>
           <div className="row">
-            <button type="button" className="button" disabled={busy} onClick={() => void startAnotherRound()}>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void startAnotherRound()}
+            >
               {t('session.anotherRound')}
             </button>
           </div>
@@ -171,7 +176,12 @@ export function RoutePage() {
       {view.paused ? (
         <section className="panel">
           <p className="lede">{t('session.pausedNote')}</p>
-          <button type="button" className="button" disabled={busy} onClick={() => void resumeSession()}>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => void resumeSession()}
+          >
             {t('session.resume')}
           </button>
         </section>

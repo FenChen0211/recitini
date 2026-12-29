@@ -25,6 +25,7 @@ import {
   completeSnapshotTarget,
   mergeTargetDraft,
   reconcileTargetDraftEvidence,
+  snapshotFromRecord,
   updateSnapshotTarget,
 } from './learning-snapshot.js';
 import {
@@ -34,10 +35,13 @@ import {
   createTargetDraftSave,
 } from './persist-learning.js';
 import {
+  applySortOrder,
   isOrderCorrect,
   moveCard,
   paragraphSortCards,
+  recallDraftFromText,
   sentenceSortCards,
+  sortDraftFromCards,
   type SortCard,
 } from './sort-cards.js';
 import { useArticleLearning } from './use-article-learning.js';
@@ -116,13 +120,18 @@ export function LearnTargetPage() {
   const [saving, setSaving] = useState(false);
   const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
+  const [recallText, setRecallText] = useState('');
 
   useEffect(() => {
     if (!state?.snapshot.pausedAtUtc) {
       return;
     }
     const submittedAt = new Date().toISOString();
-    void createResumeSave(state.record, state.snapshot, submittedAt)(storage)
+    void createResumeSave(
+      state.record,
+      state.snapshot,
+      submittedAt,
+    )(storage)
       .then(() => refreshQuiet())
       .catch(() => undefined);
   }, [state, storage, refreshQuiet]);
@@ -139,7 +148,13 @@ export function LearnTargetPage() {
     };
   }, [state]);
 
-  const displayCards = cards ?? initialCards;
+  const savedSortOrder =
+    state && targetId
+      ? state.snapshot.targetDrafts[targetId]?.submission?.orderedCardIds
+      : undefined;
+  const displayCards = cards ?? applySortOrder(initialCards, savedSortOrder);
+  const savedRecallText =
+    state && targetId ? state.snapshot.targetDrafts[targetId]?.submission?.recallText : undefined;
 
   const sessionView = state ? sessionRoundView(state.snapshot) : null;
   const displayRemainingSeconds = useMemo(() => {
@@ -151,8 +166,17 @@ export function LearnTargetPage() {
     return Math.max(0, remaining - elapsedSeconds());
   }, [clockTick, elapsedSeconds, sessionView?.remainingSeconds, state]);
 
-  function navigateAfterComplete(completedSnapshot: SessionSnapshot) {
-    const nav = learnNavigationAfterComplete(completedSnapshot);
+  async function navigateAfterComplete(fallbackSnapshot: SessionSnapshot) {
+    if (!state) {
+      return;
+    }
+    await refreshQuiet();
+    const latest = await storage.loadRecord(state.article.id, state.article.contentVersion);
+    const snapshot =
+      latest !== null && latest !== undefined
+        ? snapshotFromRecord(latest, state.article)
+        : fallbackSnapshot;
+    const nav = learnNavigationAfterComplete(snapshot);
     if (nav.kind === 'next_target' && nav.targetId) {
       void navigate({
         pathname: `/articles/${articleId}/learn/${encodeURIComponent(nav.targetId)}`,
@@ -171,38 +195,6 @@ export function LearnTargetPage() {
               : undefined,
       },
     );
-  }
-
-  async function saveAndExit() {
-    if (!state || !targetId || saving) {
-      return;
-    }
-    const activeExercise = exercise.current;
-    const submittedAt = new Date().toISOString();
-    let snapshot = updateSnapshotTarget(state.snapshot, targetId);
-    if (isCloze && effectiveClozeDraft) {
-      const reconciled = reconcileTargetDraftEvidence(
-        state.snapshot.targetDrafts[targetId],
-        effectiveClozeDraft,
-      );
-      snapshot = mergeTargetDraft(snapshot, targetId, reconciled);
-    }
-    setSaving(true);
-    setMessage(null);
-    try {
-      await createPauseSave(state.record, snapshot, submittedAt)(storage);
-      if (exercise.current === activeExercise) {
-        void navigate({ pathname: '/', search: withUiLanguageSearch('', language) });
-      }
-    } catch {
-      if (exercise.current === activeExercise) {
-        setMessage(t('route.saveFailed'));
-      }
-    } finally {
-      if (exercise.current === activeExercise) {
-        setSaving(false);
-      }
-    }
   }
 
   const sessionToolbar =
@@ -253,23 +245,17 @@ export function LearnTargetPage() {
     const base = snapshotOverride ?? state.snapshot;
     const submittedAt = new Date().toISOString();
     const elapsed = elapsedSeconds();
-    saveRef.current ??= createLearningSave(
-      state.record,
-      base,
-      targetId,
-      submittedAt,
-      elapsed,
-    );
+    saveRef.current ??= createLearningSave(state.record, base, targetId, submittedAt, elapsed);
     setSaving(true);
     setMessage(null);
     try {
       await saveRef.current(storage);
       if (exercise.current === activeExercise) {
-        const completed = applyQuestionDuration(
+        const fallback = applyQuestionDuration(
           completeSnapshotTarget(updateSnapshotTarget(base, targetId), targetId),
           elapsed,
         );
-        navigateAfterComplete(completed);
+        await navigateAfterComplete(fallback);
       }
     } catch {
       if (exercise.current === activeExercise) setMessage(t('route.saveFailed'));
@@ -325,11 +311,11 @@ export function LearnTargetPage() {
           setForgotSaved(true);
           return;
         }
-        const completed = applyQuestionDuration(
+        const fallback = applyQuestionDuration(
           completeSnapshotTarget(updateSnapshotTarget(state.snapshot, targetId), targetId),
           elapsed,
         );
-        navigateAfterComplete(completed);
+        await navigateAfterComplete(fallback);
       }
     } catch {
       if (exercise.current === activeExercise) {
@@ -348,6 +334,52 @@ export function LearnTargetPage() {
   const savedClozeDraft = targetId ? state.snapshot.targetDrafts[targetId] : undefined;
   const retry = state.snapshot.completedTargetIds.includes(targetId);
   const effectiveClozeDraft = clozeDraft ?? (retry ? undefined : savedClozeDraft);
+
+  async function saveAndExit() {
+    if (!state || !targetId || !step || saving) {
+      return;
+    }
+    const activeExercise = exercise.current;
+    const submittedAt = new Date().toISOString();
+    let snapshot = updateSnapshotTarget(state.snapshot, targetId);
+    if (isCloze && effectiveClozeDraft) {
+      const reconciled = reconcileTargetDraftEvidence(
+        state.snapshot.targetDrafts[targetId],
+        effectiveClozeDraft,
+      );
+      snapshot = mergeTargetDraft(snapshot, targetId, reconciled);
+    } else if (
+      (step.kind === WireframeRouteKind.ParagraphOrder ||
+        step.kind === WireframeRouteKind.SentenceOrder) &&
+      displayCards.length > 0
+    ) {
+      snapshot = mergeTargetDraft(snapshot, targetId, sortDraftFromCards(targetId, displayCards));
+    } else if (isRecall) {
+      const text = recallText || savedRecallText || '';
+      if (text.trim().length > 0) {
+        snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
+      }
+    }
+    if (snapshot.plan.budget.budgetSeconds !== null) {
+      snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      await createPauseSave(state.record, snapshot, submittedAt)(storage);
+      if (exercise.current === activeExercise) {
+        void navigate({ pathname: '/', search: withUiLanguageSearch('', language) });
+      }
+    } catch {
+      if (exercise.current === activeExercise) {
+        setMessage(t('route.saveFailed'));
+      }
+    } finally {
+      if (exercise.current === activeExercise) {
+        setSaving(false);
+      }
+    }
+  }
 
   const clozeReady =
     isCloze && targetId && step.paragraphId
@@ -420,6 +452,8 @@ export function LearnTargetPage() {
           article={state.article}
           paragraphId={step.paragraphId}
           disabled={saving}
+          {...(savedRecallText ? { initialText: savedRecallText } : {})}
+          onTextChange={setRecallText}
           onRoundCommitted={(result) => {
             void finishRecallRound(result);
           }}

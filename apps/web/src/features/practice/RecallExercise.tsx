@@ -18,6 +18,8 @@ export interface RecallExerciseProps {
   readonly paragraphId: string;
   readonly forgotSaved: boolean;
   readonly disabled?: boolean;
+  readonly initialText?: string;
+  readonly onTextChange?: (text: string) => void;
   readonly onRoundCommitted: (result: RecallResult) => void;
 }
 
@@ -26,6 +28,8 @@ export function RecallExercise({
   paragraphId,
   forgotSaved,
   disabled,
+  initialText,
+  onTextChange,
   onRoundCommitted,
 }: RecallExerciseProps) {
   const { t } = useUiLanguage();
@@ -38,7 +42,7 @@ export function RecallExercise({
   }, [article, paragraph]);
 
   const [phase, setPhase] = useState<RecallPhase>('recall');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText ?? '');
   const [hintsUsed, setHintsUsed] = useState(false);
   const [roundId] = useState(() => `round-${crypto.randomUUID()}`);
   const startedAt = useMemo(() => new Date().toISOString(), []);
@@ -90,7 +94,9 @@ export function RecallExercise({
             disabled={disabled}
             rows={5}
             onChange={(event) => {
-              setText(event.target.value);
+              const next = event.target.value;
+              setText(next);
+              onTextChange?.(next);
               setFirstActionAt((value) => value ?? new Date().toISOString());
             }}
           />

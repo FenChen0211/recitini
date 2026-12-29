@@ -2,11 +2,13 @@ import type { SessionSnapshot } from '@recitini/contracts';
 
 import { nextTargetAfterComplete, sessionRoundView } from '../../session/session-round.js';
 
-export type LearnNavigationKind = 'route_article_done' | 'route_round_done' | 'next_target' | 'route';
+export type LearnNavigationKind =
+  'route_article_done' | 'route_round_done' | 'next_target' | 'route';
 
-export function learnNavigationAfterComplete(
-  snapshot: SessionSnapshot,
-): { readonly kind: LearnNavigationKind; readonly targetId?: string } {
+export function learnNavigationAfterComplete(snapshot: SessionSnapshot): {
+  readonly kind: LearnNavigationKind;
+  readonly targetId?: string;
+} {
   const view = sessionRoundView(snapshot);
   if (view.articleComplete) {
     return { kind: 'route_article_done' };

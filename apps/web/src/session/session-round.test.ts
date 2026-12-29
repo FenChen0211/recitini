@@ -3,11 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { initialLearningSnapshot } from '../features/route/learning-snapshot.js';
 import { ALIGNMENT_WIREFRAME_DOCUMENT } from '../features/route/alignment-fixture.js';
-import {
-  beginTimedRound,
-  restartTimedRound,
-  sessionRoundView,
-} from './session-round.js';
+import { beginTimedRound, restartTimedRound, sessionRoundView } from './session-round.js';
 
 describe('sessionRoundView', () => {
   const estimates = [
