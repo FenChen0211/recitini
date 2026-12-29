@@ -1,0 +1,420 @@
+{
+  "roll010KeepsBC": {
+    "scenarioId": "b2-spot-check-roll-0.10-b-c",
+    "request": {
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "targetId": "fixture-cloze:paragraph:p1",
+      "hintLevel": 2,
+      "revealLevel": 2,
+      "tokenPerformanceSummaryVersion": "summary-0",
+      "candidateRulesVersion": "b2-0",
+      "localCalendarDay": "2026-01-20",
+      "issuedAtUtc": "2026-01-20T02:00:00.000Z",
+      "completedQuestionCount": 0,
+      "coverageCursor": 0,
+      "recentTargetIds": [],
+      "recentQuestionTargetSets": [],
+      "randomSeed": "b2-spot-triggered-seed",
+      "manualMarksVersion": "marks-0",
+      "candidates": [
+        {
+          "targetId": "fixture-cloze:tok-a",
+          "paragraphId": "p1",
+          "range": {
+            "start": 0,
+            "end": 2
+          },
+          "pool": "verified_master",
+          "fixtureLabel": "A 明月",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 6,
+          "recentFiveFirstResults": [0, 0, 0, 0, 0]
+        },
+        {
+          "targetId": "fixture-cloze:tok-b",
+          "paragraphId": "p1",
+          "range": {
+            "start": 3,
+            "end": 5
+          },
+          "pool": "general",
+          "fixtureLabel": "B 故乡",
+          "priorityScore": {
+            "numerator": 5,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 8,
+          "recentFiveFirstResults": [1, 1, 1, 1, 0]
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "paragraphId": "p1",
+          "range": {
+            "start": 6,
+            "end": 8
+          },
+          "pool": "new_word",
+          "fixtureLabel": "C 长安",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 2
+          }
+        },
+        {
+          "targetId": "fixture-cloze:tok-d",
+          "paragraphId": "p1",
+          "range": {
+            "start": 9,
+            "end": 11
+          },
+          "pool": "general",
+          "fixtureLabel": "D 秋风",
+          "priorityScore": {
+            "numerator": 3,
+            "denominator": 8
+          },
+          "lastPracticeSequence": 2,
+          "recentFiveFirstResults": [0.5, 0]
+        }
+      ],
+      "deterministicTest": {
+        "candidatePermutation": [
+          "fixture-cloze:tok-a",
+          "fixture-cloze:tok-b",
+          "fixture-cloze:tok-c",
+          "fixture-cloze:tok-d"
+        ],
+        "spotCheckRoll": 0.1,
+        "coverageGroupStart": "new_word"
+      }
+    },
+    "expected": {
+      "rulesVersion": "b2-0",
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "selectedTargets": [
+        {
+          "targetId": "fixture-cloze:tok-b",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 3,
+              "end": 5
+            }
+          },
+          "role": "general",
+          "selectionReason": "highest_priority",
+          "priorityScore": {
+            "numerator": 5,
+            "denominator": 7
+          },
+          "fixtureLabel": "B 故乡"
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 6,
+              "end": 8
+            }
+          },
+          "role": "coverage",
+          "selectionReason": "coverage_new_word",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 2
+          },
+          "fixtureLabel": "C 长安"
+        }
+      ],
+      "blankCountPlanned": 2,
+      "blankCountActual": 2,
+      "spotCheckApplied": false,
+      "issuedOn": "2026-01-20",
+      "randomSeed": "b2-spot-triggered-seed"
+    }
+  },
+  "protectedWeakB": {
+    "scenarioId": "b2-spot-check-b-protected",
+    "planRef": "DEVELOPMENT_PLAN.md §5 抽查边界样例",
+    "request": {
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "targetId": "fixture-cloze:paragraph:p1",
+      "hintLevel": 2,
+      "revealLevel": 2,
+      "tokenPerformanceSummaryVersion": "summary-0",
+      "candidateRulesVersion": "b2-0",
+      "localCalendarDay": "2026-01-20",
+      "issuedAtUtc": "2026-01-20T02:00:00.000Z",
+      "completedQuestionCount": 0,
+      "coverageCursor": 0,
+      "recentTargetIds": [],
+      "recentQuestionTargetSets": [],
+      "randomSeed": "b2-spot-protected-seed",
+      "manualMarksVersion": "marks-0",
+      "candidates": [
+        {
+          "targetId": "fixture-cloze:tok-a",
+          "paragraphId": "p1",
+          "range": {
+            "start": 0,
+            "end": 2
+          },
+          "pool": "verified_master",
+          "fixtureLabel": "A 明月",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 6,
+          "recentFiveFirstResults": [0, 0, 0, 0, 0]
+        },
+        {
+          "targetId": "fixture-cloze:tok-b",
+          "paragraphId": "p1",
+          "range": {
+            "start": 3,
+            "end": 5
+          },
+          "pool": "general",
+          "fixtureLabel": "B 故乡",
+          "priorityScore": {
+            "numerator": 5,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 8,
+          "recentFiveFirstResults": [1, 1, 0, 1, 1]
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "paragraphId": "p1",
+          "range": {
+            "start": 6,
+            "end": 8
+          },
+          "pool": "new_word",
+          "fixtureLabel": "C 长安",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 2
+          }
+        },
+        {
+          "targetId": "fixture-cloze:tok-d",
+          "paragraphId": "p1",
+          "range": {
+            "start": 9,
+            "end": 11
+          },
+          "pool": "general",
+          "fixtureLabel": "D 秋风",
+          "priorityScore": {
+            "numerator": 3,
+            "denominator": 8
+          },
+          "lastPracticeSequence": 2,
+          "recentFiveFirstResults": [0.5, 0]
+        }
+      ],
+      "deterministicTest": {
+        "candidatePermutation": [
+          "fixture-cloze:tok-a",
+          "fixture-cloze:tok-b",
+          "fixture-cloze:tok-c",
+          "fixture-cloze:tok-d"
+        ],
+        "spotCheckRoll": 0.09,
+        "coverageGroupStart": "new_word"
+      }
+    },
+    "expected": {
+      "rulesVersion": "b2-0",
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "selectedTargets": [
+        {
+          "targetId": "fixture-cloze:tok-b",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 3,
+              "end": 5
+            }
+          },
+          "role": "general",
+          "selectionReason": "protected_weak_word",
+          "fixtureLabel": "B 故乡"
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 6,
+              "end": 8
+            }
+          },
+          "role": "coverage",
+          "selectionReason": "coverage_new_word",
+          "fixtureLabel": "C 长安"
+        }
+      ],
+      "blankCountPlanned": 2,
+      "blankCountActual": 2,
+      "spotCheckApplied": false,
+      "issuedOn": "2026-01-20",
+      "randomSeed": "b2-spot-protected-seed"
+    }
+  },
+  "roll009TriggersA": {
+    "scenarioId": "b2-spot-check-roll-0.09-a-c",
+    "planRef": "DEVELOPMENT_PLAN.md §5 抽查边界样例",
+    "request": {
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "targetId": "fixture-cloze:paragraph:p1",
+      "hintLevel": 2,
+      "revealLevel": 2,
+      "tokenPerformanceSummaryVersion": "summary-0",
+      "candidateRulesVersion": "b2-0",
+      "localCalendarDay": "2026-01-20",
+      "issuedAtUtc": "2026-01-20T02:00:00.000Z",
+      "completedQuestionCount": 0,
+      "coverageCursor": 0,
+      "recentTargetIds": [],
+      "recentQuestionTargetSets": [],
+      "randomSeed": "b2-spot-triggered-seed",
+      "manualMarksVersion": "marks-0",
+      "candidates": [
+        {
+          "targetId": "fixture-cloze:tok-a",
+          "paragraphId": "p1",
+          "range": {
+            "start": 0,
+            "end": 2
+          },
+          "pool": "verified_master",
+          "fixtureLabel": "A 明月",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 6,
+          "recentFiveFirstResults": [0, 0, 0, 0, 0]
+        },
+        {
+          "targetId": "fixture-cloze:tok-b",
+          "paragraphId": "p1",
+          "range": {
+            "start": 3,
+            "end": 5
+          },
+          "pool": "general",
+          "fixtureLabel": "B 故乡",
+          "priorityScore": {
+            "numerator": 5,
+            "denominator": 7
+          },
+          "lastPracticeSequence": 8,
+          "recentFiveFirstResults": [1, 1, 1, 1, 0]
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "paragraphId": "p1",
+          "range": {
+            "start": 6,
+            "end": 8
+          },
+          "pool": "new_word",
+          "fixtureLabel": "C 长安",
+          "priorityScore": {
+            "numerator": 1,
+            "denominator": 2
+          }
+        },
+        {
+          "targetId": "fixture-cloze:tok-d",
+          "paragraphId": "p1",
+          "range": {
+            "start": 9,
+            "end": 11
+          },
+          "pool": "general",
+          "fixtureLabel": "D 秋风",
+          "priorityScore": {
+            "numerator": 3,
+            "denominator": 8
+          },
+          "lastPracticeSequence": 2,
+          "recentFiveFirstResults": [0.5, 0]
+        }
+      ],
+      "deterministicTest": {
+        "candidatePermutation": [
+          "fixture-cloze:tok-a",
+          "fixture-cloze:tok-b",
+          "fixture-cloze:tok-c",
+          "fixture-cloze:tok-d"
+        ],
+        "spotCheckRoll": 0.09,
+        "coverageGroupStart": "new_word"
+      }
+    },
+    "expected": {
+      "rulesVersion": "b2-0",
+      "articleId": "fixture-cloze-article",
+      "contentVersion": "fixture-cloze-v1",
+      "stage": 3,
+      "selectedTargets": [
+        {
+          "targetId": "fixture-cloze:tok-a",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 0,
+              "end": 2
+            }
+          },
+          "role": "spot_check",
+          "selectionReason": "spot_check",
+          "fixtureLabel": "A 明月"
+        },
+        {
+          "targetId": "fixture-cloze:tok-c",
+          "position": {
+            "contentVersion": "fixture-cloze-v1",
+            "paragraphId": "p1",
+            "range": {
+              "start": 6,
+              "end": 8
+            }
+          },
+          "role": "coverage",
+          "selectionReason": "coverage_new_word",
+          "fixtureLabel": "C 长安"
+        }
+      ],
+      "blankCountPlanned": 2,
+      "blankCountActual": 2,
+      "spotCheckApplied": true,
+      "issuedOn": "2026-01-20",
+      "randomSeed": "b2-spot-triggered-seed"
+    }
+  }
+}

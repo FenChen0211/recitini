@@ -1,0 +1,748 @@
+{
+  "firstPracticeIndependent": {
+    "scenarioId": "first",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-first",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-first",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "firstPracticeRepeated": {
+    "scenarioId": "first-repeat",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-first-repeat",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T16:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-next",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-next",
+        "earliestPromotionAtUtc": "2026-03-02T00:00:00.000Z",
+        "lastPracticeOn": "2026-03-01",
+        "lastFormalSettlementOn": "2026-03-01",
+        "lastRoundOutcome": "independent"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-first-repeat",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T16:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T16:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent"
+      }
+    }
+  },
+  "demoParagraph2HintsWhileDue": {
+    "scenarioId": "demo-hints",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-demo-hints",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z",
+        "lastPracticeOn": "2026-02-26",
+        "lastRoundOutcome": "needs_practice"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-demo-hints",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": true,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "needs_practice"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "finalOutcome": "needs_practice",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "sameDayIndependentAfterHints": {
+    "scenarioId": "same-day-after-hints",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-same-day-after-hints",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T16:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-next",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-next",
+        "earliestPromotionAtUtc": "2026-03-04T00:00:00.000Z",
+        "lastPracticeOn": "2026-03-01",
+        "lastFormalSettlementOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-same-day-after-hints",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T16:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T16:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent"
+      }
+    }
+  },
+  "tierOneHints": {
+    "scenarioId": "tier-one-hints",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-tier-one-hints",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 1,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-tier-one-hints",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": true,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "needs_practice"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "needs_practice",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "wrongThenCorrect": {
+    "scenarioId": "wrong-then-correct",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-wrong-then-correct",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 5,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-wrong-then-correct",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "fail",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "needs_practice"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "finalOutcome": "needs_practice",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "confirmedForgot": {
+    "scenarioId": "forgot",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-forgot",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 5,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-forgot",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "forgot"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "forgot",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "forgot",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "overdueAtCap": {
+    "scenarioId": "overdue-cap",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-overdue-cap",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 5,
+        "dueOn": "2026-02-27",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-02-27T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-overdue-cap",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 5,
+        "dueOn": "2026-03-31",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 5,
+        "dueOn": "2026-03-31",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "sameDayAfterForgot": {
+    "scenarioId": "after-forgot",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-after-forgot",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T16:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-next",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-next",
+        "earliestPromotionAtUtc": "2026-03-02T00:00:00.000Z",
+        "lastPracticeOn": "2026-03-01",
+        "lastFormalSettlementOn": "2026-03-01",
+        "lastRoundOutcome": "forgot"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-after-forgot",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T16:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T16:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 1,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent"
+      }
+    }
+  },
+  "tierFiveHints": {
+    "scenarioId": "tier-five-hints",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-tier-five-hints",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 5,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-tier-five-hints",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": true,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "needs_practice"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "finalOutcome": "needs_practice",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-04",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "earlyPractice": {
+    "scenarioId": "early",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-early",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-02",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-02T00:00:00.000Z"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-early",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-02",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-02",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent"
+      }
+    }
+  },
+  "justRead": {
+    "scenarioId": "just-read",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-just-read",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z",
+        "lastPracticeOn": "2026-02-26",
+        "lastRoundOutcome": "needs_practice"
+      },
+      "originalTextRecoveryEligible": false,
+      "recallResult": {
+        "roundId": "round-just-read",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:00:10.000Z",
+        "verificationEligible": false,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "finalOutcome": "pending_verification",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice"
+      }
+    }
+  },
+  "recovered": {
+    "scenarioId": "recovered",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-recovered",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T10:30:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T00:00:00.000Z",
+        "lastPracticeOn": "2026-02-26",
+        "lastRoundOutcome": "needs_practice"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-recovered",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T10:30:00.000Z",
+        "firstActionAtUtc": "2026-03-01T10:30:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": true,
+      "feedback": {
+        "tier": 3,
+        "dueOn": "2026-03-08",
+        "finalOutcome": "independent",
+        "weakSegment": false
+      },
+      "review": {
+        "tier": 3,
+        "dueOn": "2026-03-08",
+        "lastPracticeOn": "2026-03-01",
+        "lastRoundOutcome": "independent",
+        "lastFormalSettlementOn": "2026-03-01",
+        "cycleHintOrErrorCommitted": false
+      }
+    }
+  },
+  "beforeEightHours": {
+    "scenarioId": "too-soon",
+    "request": {
+      "rulesVersion": "b3-0",
+      "operationId": "op-too-soon",
+      "localToday": "2026-03-01",
+      "settledAtUtc": "2026-03-01T06:00:50.000Z",
+      "previousReview": {
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "scheduleVersion": "b3-0",
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "recentAutoAttempts": [],
+        "cycleId": "cycle-before",
+        "cycleHintOrErrorCommitted": false,
+        "stateVersion": "state-before",
+        "earliestPromotionAtUtc": "2026-03-01T06:00:30.000Z",
+        "lastPracticeOn": "2026-02-28",
+        "lastRoundOutcome": "needs_practice"
+      },
+      "originalTextRecoveryEligible": true,
+      "recallResult": {
+        "roundId": "round-too-soon",
+        "articleId": "fixture-review-article",
+        "contentVersion": "fixture-review-v1",
+        "paragraphId": "p2",
+        "completedOn": "2026-03-01",
+        "gradingMode": "auto",
+        "hintsUsed": false,
+        "firstSubmissionOutcome": "pass",
+        "testStartedAtUtc": "2026-03-01T06:00:00.000Z",
+        "firstActionAtUtc": "2026-03-01T06:00:10.000Z",
+        "verificationEligible": true,
+        "scheduleAdjusted": false,
+        "finalOutcome": "independent"
+      }
+    },
+    "expected": {
+      "rescheduled": false,
+      "feedback": {
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "finalOutcome": "pending_verification",
+        "weakSegment": true
+      },
+      "review": {
+        "tier": 2,
+        "dueOn": "2026-03-01",
+        "lastRoundOutcome": "needs_practice"
+      }
+    }
+  }
+}

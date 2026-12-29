@@ -5,6 +5,8 @@ export * from './ids.js';
 export * from './text-document.js';
 export * from './practice.js';
 export * from './questions.js';
+export * from './cloze-selection.js';
+export * from './review-scheduling.js';
 export * from './session-snapshot.js';
 export * from './recall.js';
 export * from './paragraph-review.js';

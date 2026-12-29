@@ -4,7 +4,7 @@ import { REVIEW_RULES_VERSION, reviewPackageReady } from './index.js';
 
 describe('@recitini/review', () => {
   it('is wired for later scheduling work', () => {
-    expect(REVIEW_RULES_VERSION).toBe('0.0.0');
+    expect(REVIEW_RULES_VERSION).toBe('b3-0');
     expect(reviewPackageReady()).toBe(true);
   });
 });
