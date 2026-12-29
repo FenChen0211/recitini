@@ -69,4 +69,34 @@ describe('reconcileTargetDraftEvidence', () => {
     const merged = reconcileTargetDraftEvidence(stored, incoming);
     expect(merged.blankDrafts).toEqual([stored.blankDrafts[0], incoming.blankDrafts[0]]);
   });
+
+  it('preserves ordering and recall submissions when a stale tab saves a session', () => {
+    const ordering = reconcileTargetDraftEvidence(
+      {
+        questionInstanceId: 'wireframe-sort:t1',
+        consecutiveHints: 1,
+        submission: {
+          questionInstanceId: 'wireframe-sort:t1',
+          questionId: 't1',
+          orderedCardIds: ['a', 'b'],
+        },
+      },
+      { questionInstanceId: 'wireframe-sort:t1', consecutiveHints: 0 },
+    );
+    expect(ordering.submission?.orderedCardIds).toEqual(['a', 'b']);
+
+    const recall = reconcileTargetDraftEvidence(
+      {
+        questionInstanceId: 'wireframe-recall:t2',
+        consecutiveHints: 1,
+        submission: {
+          questionInstanceId: 'wireframe-recall:t2',
+          questionId: 't2',
+          recallText: 'saved text',
+        },
+      },
+      { questionInstanceId: 'wireframe-recall:t2', consecutiveHints: 0 },
+    );
+    expect(recall.submission?.recallText).toBe('saved text');
+  });
 });

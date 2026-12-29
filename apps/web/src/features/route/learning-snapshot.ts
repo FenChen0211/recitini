@@ -59,10 +59,16 @@ export function reconcileTargetDraftEvidence(
       rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
     }
   }
+  const submission = incoming.submission ?? stored?.submission;
+  const feedback = incoming.feedback ?? stored?.feedback;
   return {
     questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,
     consecutiveHints: Math.max(stored?.consecutiveHints ?? 0, incoming.consecutiveHints),
-    blankDrafts: [...rows.values()],
+    ...(rows.size > 0 || incoming.blankDrafts !== undefined || stored?.blankDrafts !== undefined
+      ? { blankDrafts: [...rows.values()] }
+      : {}),
+    ...(submission !== undefined ? { submission } : {}),
+    ...(feedback !== undefined ? { feedback } : {}),
   };
 }
 
