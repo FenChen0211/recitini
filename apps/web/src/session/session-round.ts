@@ -153,7 +153,7 @@ export function formatRemainingClock(seconds: number | null): string {
   if (seconds === null) {
     return '∞';
   }
-  const clamped = Math.max(0, seconds);
+  const clamped = Math.max(0, Math.floor(seconds));
   const minutes = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${String(minutes)}:${String(secs).padStart(2, '0')}`;

@@ -37,6 +37,7 @@ function completion(
   targetId: TargetId,
   submittedAt: string,
   activeSeconds?: number,
+  operationId?: string,
 ): SaveDraftCommand {
   let completed = completeSnapshotTarget(updateSnapshotTarget(snapshot, targetId), targetId);
   if (activeSeconds !== undefined && activeSeconds > 0) {
@@ -44,7 +45,7 @@ function completion(
   }
   return {
     kind: 'save_draft',
-    operationId: 'op-learn:' + crypto.randomUUID(),
+    operationId: operationId ?? 'op-learn:' + crypto.randomUUID(),
     instanceGeneration: record.instanceGeneration,
     progressVersion: record.progressVersion,
     snapshot: withActivityTimestamps(completed, record, submittedAt),
@@ -129,8 +130,9 @@ export function createLearningSave(
   targetId: TargetId,
   submittedAt: string,
   activeSeconds?: number,
+  operationId?: string,
 ) {
-  let command = completion(record, snapshot, targetId, submittedAt, activeSeconds);
+  let command = completion(record, snapshot, targetId, submittedAt, activeSeconds, operationId);
   return async (storage: LearnerStoragePort) => {
     const result = await storage.execute(command);
     if (result.ok) {
@@ -158,6 +160,7 @@ export function createLearningSave(
       targetId,
       submittedAt,
       activeSeconds,
+      command.operationId,
     );
     const retry = await storage.execute(command);
     if (!retry.ok) {

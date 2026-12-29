@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { initialLearningSnapshot } from '../features/route/learning-snapshot.js';
 import { ALIGNMENT_WIREFRAME_DOCUMENT } from '../features/route/alignment-fixture.js';
-import { beginTimedRound, restartTimedRound, sessionRoundView } from './session-round.js';
+import {
+  beginTimedRound,
+  formatRemainingClock,
+  restartTimedRound,
+  sessionRoundView,
+} from './session-round.js';
 
 describe('sessionRoundView', () => {
   const estimates = [
@@ -25,6 +30,10 @@ describe('sessionRoundView', () => {
     const view = sessionRoundView(started);
     expect(view.timedSession).toBe(true);
     expect(view.roundQuestionCount).toBeGreaterThan(0);
+  });
+
+  it('formats fractional seconds as whole-clock values', () => {
+    expect(formatRemainingClock(298.8770000000001)).toBe('4:58');
   });
 
   it('reuses the last preset when starting another round', () => {

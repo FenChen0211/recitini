@@ -106,6 +106,7 @@ export function LearnTargetPage() {
     questionStartedAt.current = Date.now();
     setCards(null);
     setClozeDraft(null);
+    setRecallText(null);
     setForgotSaved(false);
     setMessage(null);
     setSaving(false);
@@ -120,7 +121,7 @@ export function LearnTargetPage() {
   const [saving, setSaving] = useState(false);
   const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
-  const [recallText, setRecallText] = useState('');
+  const [recallText, setRecallText] = useState<string | null>(null);
 
   useEffect(() => {
     if (!state?.snapshot.pausedAtUtc) {
@@ -352,8 +353,8 @@ export function LearnTargetPage() {
     ) {
       snapshot = mergeTargetDraft(snapshot, targetId, sortDraftFromCards(targetId, displayCards));
     } else if (isRecall) {
-      const text = recallText.trim().length > 0 ? recallText : (savedRecallText ?? '');
-      if (text.trim().length > 0) {
+      const text = recallText ?? savedRecallText ?? '';
+      if (recallText !== null || (savedRecallText ?? '').trim().length > 0) {
         snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
       }
     }
