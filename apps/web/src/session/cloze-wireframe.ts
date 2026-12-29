@@ -10,15 +10,11 @@ export interface WireframeClozeBlank {
   readonly suffix: string;
 }
 
-function tokenizeForCloze(text: string, bodyLanguage: string): string[] {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    return [];
-  }
-  if (bodyLanguage.startsWith('zh')) {
-    return trimmed.split(/\s+/u).filter(Boolean);
-  }
-  return trimmed.split(/\s+/u).filter(Boolean);
+function tokenizeForCloze(text: string): string[] {
+  return text
+    .trim()
+    .split(/\s+/u)
+    .filter((part) => /[^\p{P}\s]/u.test(part));
 }
 
 /** Deterministic wireframe cloze until B2 selects real token spans. */
@@ -40,7 +36,7 @@ export function buildWireframeClozeBlanks(
       continue;
     }
     const text = excerptForRange(article.bodyText, sentence.range.start, sentence.range.end);
-    const tokens = tokenizeForCloze(text, article.bodyLanguage);
+    const tokens = tokenizeForCloze(text);
     if (tokens.length === 0) {
       continue;
     }
@@ -65,11 +61,15 @@ export function buildWireframeClozeBlanks(
 }
 
 export function normalizeClozeAnswer(text: string, bodyLanguage: string): string {
-  const collapsed = text.trim().replace(/\s+/gu, ' ');
-  if (bodyLanguage.startsWith('zh')) {
-    return collapsed;
-  }
-  return collapsed.toLowerCase();
+  // Strip internal apostrophes, but keep punctuation between words as a boundary.
+  const normalized = text
+    .toLowerCase()
+    .replace(/(?<=\p{Script=Latin})['’](?=\p{Script=Latin})/gu, '')
+    .replace(/[\s\p{P}]+/gu, ' ')
+    .trim();
+  return bodyLanguage.startsWith('zh')
+    ? normalized.replace(/(?<=\p{Script=Han}) (?=\p{Script=Han})/gu, '')
+    : normalized;
 }
 
 export function gradeClozeBlank(
@@ -77,7 +77,6 @@ export function gradeClozeBlank(
   learnerText: string,
   bodyLanguage: string,
 ): boolean {
-  return (
-    normalizeClozeAnswer(answer, bodyLanguage) === normalizeClozeAnswer(learnerText, bodyLanguage)
-  );
+  const expected = normalizeClozeAnswer(answer, bodyLanguage);
+  return expected.length > 0 && expected === normalizeClozeAnswer(learnerText, bodyLanguage);
 }

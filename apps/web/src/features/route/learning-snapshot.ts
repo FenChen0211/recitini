@@ -1,4 +1,5 @@
 import {
+  BlankFirstResult,
   LearningStage,
   PracticeMode,
   QuestionType,
@@ -50,7 +51,12 @@ export function reconcileTargetDraftEvidence(
       });
       continue;
     }
-    rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
+    // A different tab may have revealed the answer before this first submission.
+    if (previous?.revealed && row.firstResult === BlankFirstResult.Correct) {
+      rows.set(row.blankId, { ...row, revealed: true, firstResult: BlankFirstResult.Hinted });
+    } else {
+      rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
+    }
   }
   return {
     questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,

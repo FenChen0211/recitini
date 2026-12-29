@@ -258,6 +258,30 @@ describe.each([
     return storage;
   }
 
+  it('honors a reveal from a second tab before the first tab checks its answer', async () => {
+    const storage = await openPractice('Cloze window · p1');
+    const target = 'demo-en-passage:cloze-stub:p1';
+    const [blank] = buildWireframeClozeBlanks(demo, 'p1', target);
+    if (!blank) throw new Error('missing blank');
+    const input = await screen.findByRole('textbox');
+    const check = screen.getByText('Check');
+    const other = render(<App storage={storage} />);
+    fireEvent.click(await within(other.container).findByText('View comparison'));
+    const saved = async () =>
+      (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot?.targetDrafts[
+        target
+      ]?.blankDrafts?.[0];
+    await waitFor(async () => {
+      expect((await saved())?.revealed).toBe(true);
+    });
+    fireEvent.change(input, { target: { value: blank.answer } });
+    fireEvent.click(check);
+    await waitFor(async () => {
+      expect((await saved())?.firstResult).toBe('hinted');
+    });
+    await screen.findByText('First try: correct with help');
+  });
+
   it('shows each cloze answer only on comparison and preserves the wrong first attempt', async () => {
     const storage = await openPractice('Cloze window · p3');
     const target = 'demo-en-passage:cloze-stub:p3';

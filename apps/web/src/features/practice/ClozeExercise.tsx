@@ -58,7 +58,7 @@ export function ClozeExercise({
       ? `retry-${targetId}-${crypto.randomUUID()}`
       : (initialDraft?.questionInstanceId ?? `qi-${targetId}`),
   );
-  const [inputs, setInputs] = useState<Record<string, string>>(() => {
+  const [localInputs, setInputs] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const blank of blanks) {
       const saved = initialDraft?.blankDrafts?.find((item) => item.blankId === blank.blankId);
@@ -67,16 +67,16 @@ export function ClozeExercise({
     return map;
   });
 
-  const [firstResults, setFirstResults] = useState<Record<string, BlankFirstResult>>(() => {
-    const map: Record<string, BlankFirstResult> = {};
-    for (const blank of blanks) {
-      const saved = initialDraft?.blankDrafts?.find((item) => item.blankId === blank.blankId);
-      if (saved?.firstResult) {
-        map[blank.blankId] = saved.firstResult;
-      }
+  const [localResults, setFirstResults] = useState<Record<string, BlankFirstResult>>({});
+  // Quiet refreshes can confirm a different classification after a cross-tab reveal.
+  const inputs = { ...localInputs };
+  const firstResults = { ...localResults };
+  for (const row of initialDraft?.blankDrafts ?? []) {
+    if (row.firstResult) {
+      inputs[row.blankId] = row.text;
+      firstResults[row.blankId] = row.firstResult;
     }
-    return map;
-  });
+  }
 
   const [hints, setHints] = useState(initialDraft?.consecutiveHints ?? 0);
   const [compare, setCompare] = useState(false);

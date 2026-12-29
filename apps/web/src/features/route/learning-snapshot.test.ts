@@ -23,6 +23,29 @@ describe('learnerLocalCalendarDay', () => {
 });
 
 describe('reconcileTargetDraftEvidence', () => {
+  it('respects reveal order, including a late correct result from another tab', () => {
+    const draft = { questionInstanceId: 'same', consecutiveHints: 0 };
+    const reveal = { ...draft, blankDrafts: [{ blankId: 'a', text: '', revealed: true }] };
+    const first = {
+      ...draft,
+      blankDrafts: [
+        { blankId: 'a', text: 'memory', revealed: false, firstResult: BlankFirstResult.Correct },
+      ],
+    };
+    const assisted = reconcileTargetDraftEvidence(reveal, first);
+    expect(assisted.blankDrafts?.[0]).toMatchObject({
+      revealed: true,
+      firstResult: BlankFirstResult.Hinted,
+    });
+    expect(reconcileTargetDraftEvidence(first, reveal).blankDrafts?.[0]).toMatchObject({
+      revealed: true,
+      firstResult: BlankFirstResult.Correct,
+    });
+    expect(
+      reconcileTargetDraftEvidence(reveal, { ...first, questionInstanceId: 'retry' }).blankDrafts,
+    ).toEqual(first.blankDrafts);
+  });
+
   it('keeps stored first-result rows when a stale tab saves another blank', () => {
     const stored = {
       questionInstanceId: 'qi-1',
