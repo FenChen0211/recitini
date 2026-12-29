@@ -29,6 +29,7 @@ export interface ClozeExerciseProps {
   readonly article: TextDocument;
   readonly paragraphId: string;
   readonly targetId: string;
+  readonly retry: boolean;
   readonly initialDraft?: TargetDraftState;
   readonly disabled?: boolean;
   readonly onDraftChange: (draft: TargetDraftState) => void;
@@ -40,6 +41,7 @@ export function ClozeExercise({
   article,
   paragraphId,
   targetId,
+  retry,
   initialDraft,
   disabled,
   onDraftChange,
@@ -51,6 +53,11 @@ export function ClozeExercise({
     [article, paragraphId, targetId],
   );
 
+  const [questionInstanceId] = useState(() =>
+    retry
+      ? `retry-${targetId}-${crypto.randomUUID()}`
+      : (initialDraft?.questionInstanceId ?? `qi-${targetId}`),
+  );
   const [inputs, setInputs] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const blank of blanks) {
@@ -79,7 +86,7 @@ export function ClozeExercise({
     nextFirst: Record<string, BlankFirstResult>,
   ) {
     const draft: TargetDraftState = {
-      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      questionInstanceId,
       consecutiveHints: hints,
       blankDrafts: blanks.map((blank) =>
         blankDraftRow(blank, nextInputs[blank.blankId] ?? '', compare, nextFirst),
@@ -100,7 +107,7 @@ export function ClozeExercise({
     };
     setFirstResults(nextFirst);
     const draft: TargetDraftState = {
-      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      questionInstanceId,
       consecutiveHints: hints,
       blankDrafts: blanks.map((blank) =>
         blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, nextFirst),
@@ -114,7 +121,7 @@ export function ClozeExercise({
     const nextHints = hints + 1;
     setHints(nextHints);
     onDraftChange({
-      questionInstanceId: initialDraft?.questionInstanceId ?? `qi-${targetId}`,
+      questionInstanceId,
       consecutiveHints: nextHints,
       blankDrafts: blanks.map((blank) =>
         blankDraftRow(blank, inputs[blank.blankId] ?? '', compare, firstResults),

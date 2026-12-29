@@ -34,6 +34,7 @@ export function reconcileTargetDraftEvidence(
   stored: TargetDraftState | undefined,
   incoming: TargetDraftState,
 ): TargetDraftState {
+  if (stored && stored.questionInstanceId !== incoming.questionInstanceId) return incoming;
   const rows = new Map<string, BlankDraftState>();
   for (const row of stored?.blankDrafts ?? []) {
     rows.set(row.blankId, row);
@@ -146,6 +147,17 @@ export function mergeTargetDraft(
   targetId: TargetId,
   draft: TargetDraftState,
 ): SessionSnapshot {
+  const original = snapshot.targetDrafts[targetId];
+  if (original && original.questionInstanceId !== draft.questionInstanceId) {
+    const id = draft.questionInstanceId;
+    return {
+      ...snapshot,
+      clozeRetries: {
+        ...snapshot.clozeRetries,
+        [id]: reconcileTargetDraftEvidence(snapshot.clozeRetries?.[id], draft),
+      },
+    };
+  }
   return {
     ...snapshot,
     targetDrafts: {

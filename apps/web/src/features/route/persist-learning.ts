@@ -60,6 +60,25 @@ function draftOnly(
   };
 }
 
+function reconcileEvidence(base: SessionSnapshot, incoming: SessionSnapshot, targetId: TargetId) {
+  const draft = incoming.targetDrafts[targetId];
+  let merged = draft
+    ? mergeTargetDraft(
+        base,
+        targetId,
+        reconcileTargetDraftEvidence(base.targetDrafts[targetId], draft),
+      )
+    : base;
+  if (incoming.clozeRetries) {
+    const retries = { ...base.clozeRetries };
+    for (const [id, retry] of Object.entries(incoming.clozeRetries)) {
+      retries[id] = reconcileTargetDraftEvidence(retries[id], retry);
+    }
+    merged = { ...merged, clozeRetries: retries };
+  }
+  return merged;
+}
+
 async function runDraftSave(
   storage: LearnerStoragePort,
   record: LearnerSaveRecord,
@@ -89,15 +108,7 @@ async function runDraftSave(
   ) {
     throw new Error(result.conflict.message);
   }
-  const draft = command.snapshot.targetDrafts[targetId];
-  const reconciled =
-    draft !== undefined
-      ? mergeTargetDraft(
-          base,
-          targetId,
-          reconcileTargetDraftEvidence(base.targetDrafts[targetId], draft),
-        )
-      : base;
+  const reconciled = reconcileEvidence(base, command.snapshot, targetId);
   command = buildCommand(latest, reconciled, targetId, submittedAt);
   const retry = await storage.execute(command);
   if (!retry.ok) {
@@ -134,7 +145,12 @@ export function createLearningSave(
     ) {
       throw new Error(result.conflict.message);
     }
-    command = completion(latest, base, targetId, submittedAt);
+    command = completion(
+      latest,
+      reconcileEvidence(base, command.snapshot, targetId),
+      targetId,
+      submittedAt,
+    );
     const retry = await storage.execute(command);
     if (!retry.ok) {
       throw new Error(retry.conflict.message);

@@ -117,7 +117,7 @@ it('enables cloze completion after resuming a fully checked step', async () => {
 
   const inputs = screen.getAllByRole('textbox');
   for (const [index, input] of inputs.entries()) {
-    fireEvent.change(input, { target: { value: `answer-${index}` } });
+    fireEvent.change(input, { target: { value: `answer-${String(index)}` } });
     const checkButtons = screen.getAllByRole('button', { name: 'Check' });
     const check = checkButtons[index];
     if (!check) throw new Error('missing check button');
@@ -198,6 +198,57 @@ describe.each([
     create: () => createIndexedDbLearnerStorage('route-' + crypto.randomUUID()),
   },
 ])('practice saves ($name)', ({ create }) => {
+  async function openPractice(label: string) {
+    const storage = create();
+    window.history.pushState({}, '', '/?lang=en');
+    render(<App storage={storage} />);
+    await follow('Open paragraph 2');
+    await follow('Learning route');
+    const step = (await screen.findByText(label)).closest('li');
+    if (!step) throw new Error('missing practice');
+    fireEvent.click(within(step).getByRole('link'));
+    return storage;
+  }
+
+  it('starts an editable cloze retry without replacing confirmed evidence', async () => {
+    const storage = await openPractice('Cloze window · p1');
+    const id = 'demo-en-passage:cloze-stub:p1';
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'first' } });
+    fireEvent.click(screen.getByText('Check'));
+    fireEvent.click(await screen.findByText('Complete step'));
+    await screen.findByText(/1\/9 steps done/);
+    const before = (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot
+      ?.targetDrafts[id];
+    expect(before?.blankDrafts?.[0]?.text).toBe('first');
+    await follow('Retry');
+    const input = await screen.findByRole('textbox');
+    expect(input).toBeEnabled();
+    expect(input).toHaveValue('');
+    expect(screen.getByText('Complete step')).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'second' } });
+    fireEvent.click(screen.getByText('Check'));
+    fireEvent.click(screen.getByText('Complete step'));
+    await screen.findByText(/1\/9 steps done/);
+    const after = (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot;
+    expect(after?.targetDrafts[id]).toEqual(before);
+    expect(Object.values(after?.clozeRetries ?? {})).toMatchObject([
+      { blankDrafts: [{ text: 'second' }] },
+    ]);
+  });
+
+  it('reveals forgotten recall after confirmation and saves once before leaving', async () => {
+    const storage = await openPractice('Paragraph recall · p1');
+    fireEvent.click(await screen.findByText('Cannot recall'));
+    expect(screen.queryByText(/Morning light/)).toBeNull();
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    expect(screen.queryByText('Recalled independently')).toBeNull();
+    await follow('Back to route');
+    await screen.findByText(/1\/9 steps done/);
+    const record = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(record?.recallResults).toMatchObject([{ finalOutcome: 'forgot' }]);
+  });
+
   it('resumes the most recently practiced article across remounts, regardless of title', async () => {
     const storage = create();
     await openDemo(storage);

@@ -16,6 +16,7 @@ export type RecallPhase = 'recall' | 'confirm-forgot' | 'review' | 'self-grade';
 export interface RecallExerciseProps {
   readonly article: TextDocument;
   readonly paragraphId: string;
+  readonly forgotSaved: boolean;
   readonly disabled?: boolean;
   readonly onRoundCommitted: (result: RecallResult) => void;
 }
@@ -23,6 +24,7 @@ export interface RecallExerciseProps {
 export function RecallExercise({
   article,
   paragraphId,
+  forgotSaved,
   disabled,
   onRoundCommitted,
 }: RecallExerciseProps) {
@@ -71,6 +73,12 @@ export function RecallExercise({
     return <p className="lede">{t('practice.recallMissing')}</p>;
   }
 
+  if (forgotSaved)
+    return (
+      <section className="panel">
+        <p className="body-preview">{expected}</p>
+      </section>
+    );
   return (
     <section className="panel">
       <p className="meta">{t('practice.recallStubNote')}</p>
@@ -126,6 +134,7 @@ export function RecallExercise({
           <div className="row">
             <button
               type="button"
+              disabled={disabled}
               onClick={() => {
                 setPhase('recall');
               }}
@@ -134,8 +143,9 @@ export function RecallExercise({
             </button>
             <button
               type="button"
+              disabled={disabled}
               onClick={() => {
-                commitRound(RecallFinalOutcome.Forgot);
+                commitRound(RecallFinalOutcome.Forgot, BlankFirstResult.Forgot);
               }}
             >
               {t('practice.confirmForgot')}
@@ -160,6 +170,7 @@ export function RecallExercise({
           <div className="row">
             <button
               type="button"
+              disabled={disabled}
               onClick={() => {
                 commitRound(RecallFinalOutcome.Independent, BlankFirstResult.Correct);
               }}
@@ -168,6 +179,7 @@ export function RecallExercise({
             </button>
             <button
               type="button"
+              disabled={disabled}
               onClick={() => {
                 commitRound(RecallFinalOutcome.NeedsPractice, BlankFirstResult.Forgot);
               }}

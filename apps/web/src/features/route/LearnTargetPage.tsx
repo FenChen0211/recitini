@@ -1,7 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import type { RecallResult, SessionSnapshot, TargetDraftState } from '@recitini/contracts';
+import {
+  RecallFinalOutcome,
+  type RecallResult,
+  type SessionSnapshot,
+  type TargetDraftState,
+} from '@recitini/contracts';
 
 import { ClozeExercise } from '../practice/ClozeExercise.js';
 import { RecallExercise } from '../practice/RecallExercise.js';
@@ -73,6 +78,8 @@ export function LearnTargetPage() {
 
   useLayoutEffect(() => {
     setCards(null);
+    setClozeDraft(null);
+    setForgotSaved(false);
     setMessage(null);
     setSaving(false);
     // Invalidate pending callbacks on navigation, including browser Back.
@@ -84,6 +91,7 @@ export function LearnTargetPage() {
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
 
   const displayCards = cards ?? initialCards;
@@ -135,6 +143,7 @@ export function LearnTargetPage() {
     if (!state || !targetId) {
       return;
     }
+    const activeExercise = exercise.current;
     const submittedAt = new Date().toISOString();
     try {
       const latest = await storage.loadRecord(state.article.id, state.article.contentVersion);
@@ -143,12 +152,12 @@ export function LearnTargetPage() {
       const reconciledDraft = reconcileTargetDraftEvidence(base.targetDrafts[targetId], draft);
       const merged = mergeTargetDraft(base, targetId, reconciledDraft);
       await createTargetDraftSave(record, merged, targetId, submittedAt)(storage);
+      if (activeExercise !== exercise.current) return;
       await refreshQuiet();
-      setClozeDraft((current) =>
-        reconcileTargetDraftEvidence(reconciledDraft, current ?? draft),
-      );
+      if (activeExercise !== exercise.current) return;
+      setClozeDraft((current) => reconcileTargetDraftEvidence(reconciledDraft, current ?? draft));
     } catch {
-      setMessage(t('route.saveFailed'));
+      if (activeExercise === exercise.current) setMessage(t('route.saveFailed'));
     }
   }
 
@@ -171,6 +180,10 @@ export function LearnTargetPage() {
         stable.submittedAt,
       );
       if (exercise.current === activeExercise) {
+        if (stable.result.finalOutcome === RecallFinalOutcome.Forgot) {
+          setForgotSaved(true);
+          return;
+        }
         void navigate({ pathname: routePath, search: langSearch });
       }
     } catch {
@@ -188,7 +201,8 @@ export function LearnTargetPage() {
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
   const savedClozeDraft = targetId ? state.snapshot.targetDrafts[targetId] : undefined;
-  const effectiveClozeDraft = clozeDraft ?? savedClozeDraft;
+  const retry = state.snapshot.completedTargetIds.includes(targetId);
+  const effectiveClozeDraft = clozeDraft ?? (retry ? undefined : savedClozeDraft);
 
   const clozeReady =
     isCloze && targetId && step.paragraphId
@@ -207,10 +221,12 @@ export function LearnTargetPage() {
         </p>
         <h1>{t(step.labelKey, step.labelParams)}</h1>
         <ClozeExercise
+          key={targetId}
+          retry={retry}
           article={state.article}
           paragraphId={step.paragraphId}
           targetId={targetId}
-          {...(state.snapshot.targetDrafts[targetId]
+          {...(!retry && state.snapshot.targetDrafts[targetId]
             ? { initialDraft: state.snapshot.targetDrafts[targetId] }
             : {})}
           disabled={saving}
@@ -229,10 +245,7 @@ export function LearnTargetPage() {
               if (!effectiveClozeDraft) {
                 return;
               }
-              const reconciled = reconcileTargetDraftEvidence(
-                savedClozeDraft,
-                effectiveClozeDraft,
-              );
+              const reconciled = reconcileTargetDraftEvidence(savedClozeDraft, effectiveClozeDraft);
               const merged = mergeTargetDraft(state.snapshot, targetId, reconciled);
               void finishStep(merged);
             }}
@@ -255,6 +268,8 @@ export function LearnTargetPage() {
         </p>
         <h1>{t(step.labelKey, step.labelParams)}</h1>
         <RecallExercise
+          key={targetId}
+          forgotSaved={forgotSaved}
           article={state.article}
           paragraphId={step.paragraphId}
           disabled={saving}
@@ -264,7 +279,7 @@ export function LearnTargetPage() {
         />
         {message ? <p role="alert">{message}</p> : null}
         <Link className="button secondary" to={{ pathname: routePath, search: langSearch }}>
-          {t('route.skipNoProgress')}
+          {t(forgotSaved ? 'route.backRoute' : 'route.skipNoProgress')}
         </Link>
       </main>
     );
