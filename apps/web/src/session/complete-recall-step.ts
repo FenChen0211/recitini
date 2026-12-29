@@ -75,7 +75,12 @@ export async function commitRecallAndCompleteTarget(
     return;
   }
   const operationId = `op-learn-complete:${result.roundId}:${targetId}`;
-  await createLearningSave(latest, base, targetId, submittedAt, activeSeconds, operationId)(
-    storage,
-  );
+  await createLearningSave(
+    latest,
+    base,
+    targetId,
+    submittedAt,
+    activeSeconds,
+    operationId,
+  )(storage);
 }
