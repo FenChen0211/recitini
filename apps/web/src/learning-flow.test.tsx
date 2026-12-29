@@ -64,7 +64,12 @@ it.each([
 );
 
 async function follow(name: string) {
-  fireEvent.click(await screen.findByRole('link', { name }));
+  const link = await screen.findByRole('link', { name }).catch(() => null);
+  if (link) {
+    fireEvent.click(link);
+    return;
+  }
+  fireEvent.click(await screen.findByRole('button', { name }));
 }
 
 async function openDemo(storage = createMemoryLearnerStorage()) {
@@ -94,6 +99,24 @@ async function goHome() {
   await follow('Article');
   await follow('Back to home');
 }
+
+it('pauses with save and exit and resumes from home', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+  await screen.findByText('Submit order');
+  fireEvent.click(await screen.findByRole('button', { name: 'Save & exit' }));
+  await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+  const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(paused?.learningSnapshot?.pausedAtUtc).toBeTruthy();
+  expect(paused?.learningSnapshot?.plan.budget.budgetSeconds).toBe(300);
+  await follow('Resume');
+  await screen.findByText('Submit order');
+});
 
 it('does not redirect after leaving a pending exercise save', async () => {
   const storage = createMemoryLearnerStorage();
@@ -215,8 +238,7 @@ it('resumes the same English demo after switching to Chinese', async () => {
   await screen.findByRole('link', { name: 'Continue learning' });
   fireEvent.click(screen.getByText('中文界面'));
   await follow('继续学习');
-  await screen.findByText('已完成 1/9 关 · 推荐第 2 关');
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(demo.title);
+  await screen.findByText('句子排序 · p2');
 });
 
 it('resumes an imported article after the first practice', async () => {
@@ -235,8 +257,7 @@ it('resumes an imported article after the first practice', async () => {
   submitParagraphs([/One\./, /Three\./]);
   await goHome();
   await follow('Continue learning');
-  await screen.findByText(/1\/\d+ steps done/);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My notes');
+  await screen.findByText(/Sentence order · p/);
 });
 
 describe.each([
@@ -391,7 +412,7 @@ describe.each([
     window.history.pushState({}, '', '/?lang=zh');
     render(<App storage={storage} />);
     await follow('继续学习');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Z notes');
+    await screen.findByText(/句子排序 · p/);
   });
 
   it.each([false, true])(

@@ -106,14 +106,14 @@ export function HomePage() {
           <Link
             className="button"
             to={{
-              pathname: `/articles/${continueLearning.articleId}/learn`,
+              pathname: `/articles/${continueLearning.articleId}/learn/${encodeURIComponent(continueLearning.targetId)}`,
               search: withUiLanguageSearch(
                 `?cv=${encodeURIComponent(continueLearning.contentVersion)}`,
                 language,
               ),
             }}
           >
-            {t('home.continueLearning')}
+            {continueLearning.paused ? t('session.resume') : t('home.continueLearning')}
           </Link>
         </section>
       ) : null}

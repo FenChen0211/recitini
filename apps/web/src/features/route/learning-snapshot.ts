@@ -19,6 +19,7 @@ import {
   queueIndexForTargetIds,
   uniqueCompletedTargets,
 } from './route-progress.js';
+import { DEFAULT_QUESTION_ESTIMATE_SECONDS } from '../../session/session-planner.js';
 import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.js';
 
 const PLAN_VERSION = 'wireframe-route-v1';
@@ -91,8 +92,22 @@ export function initialLearningSnapshot(
       scopeParagraphIds: article.paragraphs.map((p) => p.id),
       budget: { budgetSeconds: null, usedSeconds: 0 },
       perTypeEstimates: [
-        { questionType: QuestionType.ParagraphOrder, estimatedSeconds: 30 },
-        { questionType: QuestionType.SentenceOrder, estimatedSeconds: 30 },
+        {
+          questionType: QuestionType.ParagraphOrder,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.ParagraphOrder],
+        },
+        {
+          questionType: QuestionType.SentenceOrder,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.SentenceOrder],
+        },
+        {
+          questionType: QuestionType.Cloze,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.Cloze],
+        },
+        {
+          questionType: QuestionType.FullParagraphRecall,
+          estimatedSeconds: DEFAULT_QUESTION_ESTIMATE_SECONDS[QuestionType.FullParagraphRecall],
+        },
       ],
       orderedTargetIds: plan.orderedTargetIds,
       route: plan.route,

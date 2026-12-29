@@ -67,8 +67,9 @@ export async function commitRecallAndCompleteTarget(
   targetId: TargetId,
   result: RecallResult,
   submittedAt: string,
+  activeSeconds?: number,
 ): Promise<void> {
   const latest = await commitRecall(storage, record, result);
   const base = latest.learningSnapshot ?? snapshot;
-  await createLearningSave(latest, base, targetId, submittedAt)(storage);
+  await createLearningSave(latest, base, targetId, submittedAt, activeSeconds)(storage);
 }

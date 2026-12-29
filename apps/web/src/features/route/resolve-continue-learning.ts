@@ -1,6 +1,7 @@
-import type { LearnerStoragePort } from '@recitini/contracts';
+import type { LearnerStoragePort, TargetId } from '@recitini/contracts';
 
 import { BUILTIN_DEMO_DOCUMENTS } from '../library/demo-articles.js';
+import { resolveContinueTargetId, sessionRoundView } from '../../session/session-round.js';
 import { routePlanForArticle } from './learning-snapshot.js';
 import { firstIncompleteTargetId } from './route-progress.js';
 
@@ -10,6 +11,8 @@ export interface ContinueLearningTarget {
   readonly title: string;
   readonly step: number;
   readonly total: number;
+  readonly targetId: TargetId;
+  readonly paused: boolean;
 }
 
 export async function resolveContinueLearning(
@@ -52,15 +55,17 @@ export async function resolveContinueLearning(
     latestTime = activity;
     const article = record.article;
     const plan = routePlanForArticle(article);
-    const next =
-      firstIncompleteTargetId(plan, snapshot.completedTargetIds) ?? snapshot.currentTargetId;
-    const stepNode = plan.steps.find((item) => item.targetId === next);
+    const targetId = resolveContinueTargetId(snapshot);
+    const stepNode = plan.steps.find((item) => item.targetId === targetId);
+    const view = sessionRoundView(snapshot);
     latest = {
       articleId: article.id,
       contentVersion: article.contentVersion,
       title: article.title,
       step: stepNode?.stepNumber ?? 1,
       total: plan.steps.length,
+      targetId,
+      paused: view.paused,
     };
   }
 

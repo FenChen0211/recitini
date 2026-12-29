@@ -1,0 +1,48 @@
+import { QuestionType } from '@recitini/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { initialLearningSnapshot } from '../features/route/learning-snapshot.js';
+import { ALIGNMENT_WIREFRAME_DOCUMENT } from '../features/route/alignment-fixture.js';
+import {
+  beginTimedRound,
+  restartTimedRound,
+  sessionRoundView,
+} from './session-round.js';
+
+describe('sessionRoundView', () => {
+  const estimates = [
+    { questionType: QuestionType.ParagraphOrder, estimatedSeconds: 30 },
+    { questionType: QuestionType.SentenceOrder, estimatedSeconds: 40 },
+    { questionType: QuestionType.Cloze, estimatedSeconds: 40 },
+    { questionType: QuestionType.FullParagraphRecall, estimatedSeconds: 90 },
+  ];
+
+  it('ends a timed round when the budget cannot fit another target', () => {
+    const base = initialLearningSnapshot(ALIGNMENT_WIREFRAME_DOCUMENT, 'pv-test');
+    const started = beginTimedRound(
+      {
+        ...base,
+        plan: { ...base.plan, perTypeEstimates: estimates },
+      },
+      300,
+    );
+    const view = sessionRoundView(started);
+    expect(view.timedSession).toBe(true);
+    expect(view.roundQuestionCount).toBeGreaterThan(0);
+  });
+
+  it('reuses the last preset when starting another round', () => {
+    const base = initialLearningSnapshot(ALIGNMENT_WIREFRAME_DOCUMENT, 'pv-test');
+    const timed = beginTimedRound(base, 600);
+    const again = restartTimedRound({
+      ...timed,
+      plan: {
+        ...timed.plan,
+        budget: { budgetSeconds: 600, usedSeconds: 600 },
+      },
+    });
+    expect(again.plan.budget.budgetSeconds).toBe(600);
+    expect(again.plan.budget.usedSeconds).toBe(0);
+    expect(again.plan.firstQuestionMayExceedBudget).toBe(false);
+  });
+});

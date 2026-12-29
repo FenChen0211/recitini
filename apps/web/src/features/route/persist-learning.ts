@@ -6,6 +6,8 @@ import {
   type SessionSnapshot,
   type TargetId,
 } from '@recitini/contracts';
+import { applyQuestionDuration } from '../../session/session-round.js';
+import { markPaused, clearPaused } from '../../session/session-planner.js';
 import {
   completeSnapshotTarget,
   learnerLocalCalendarDay,
@@ -34,8 +36,12 @@ function completion(
   snapshot: SessionSnapshot,
   targetId: TargetId,
   submittedAt: string,
+  activeSeconds?: number,
 ): SaveDraftCommand {
-  const completed = completeSnapshotTarget(updateSnapshotTarget(snapshot, targetId), targetId);
+  let completed = completeSnapshotTarget(updateSnapshotTarget(snapshot, targetId), targetId);
+  if (activeSeconds !== undefined && activeSeconds > 0) {
+    completed = applyQuestionDuration(completed, activeSeconds);
+  }
   return {
     kind: 'save_draft',
     operationId: 'op-learn:' + crypto.randomUUID(),
@@ -122,8 +128,9 @@ export function createLearningSave(
   snapshot: SessionSnapshot,
   targetId: TargetId,
   submittedAt: string,
+  activeSeconds?: number,
 ) {
-  let command = completion(record, snapshot, targetId, submittedAt);
+  let command = completion(record, snapshot, targetId, submittedAt, activeSeconds);
   return async (storage: LearnerStoragePort) => {
     const result = await storage.execute(command);
     if (result.ok) {
@@ -150,6 +157,7 @@ export function createLearningSave(
       reconcileEvidence(base, command.snapshot, targetId),
       targetId,
       submittedAt,
+      activeSeconds,
     );
     const retry = await storage.execute(command);
     if (!retry.ok) {
@@ -168,4 +176,56 @@ export function createTargetDraftSave(
   return async (storage: LearnerStoragePort) => {
     await runDraftSave(storage, record, snapshot, targetId, submittedAt, draftOnly);
   };
+}
+
+async function runSnapshotSave(
+  storage: LearnerStoragePort,
+  record: LearnerSaveRecord,
+  snapshot: SessionSnapshot,
+  submittedAt: string,
+): Promise<void> {
+  const command: SaveDraftCommand = {
+    kind: 'save_draft',
+    operationId: 'op-session:' + crypto.randomUUID(),
+    instanceGeneration: record.instanceGeneration,
+    progressVersion: record.progressVersion,
+    snapshot: withActivityTimestamps(snapshot, record, submittedAt),
+  };
+  const result = await storage.execute(command);
+  if (result.ok) {
+    return;
+  }
+  if (result.conflict.code !== StorageConflictCode.StaleProgress) {
+    throw new Error(result.conflict.message);
+  }
+  const latest = await storage.loadRecord(snapshot.articleId, snapshot.contentVersion);
+  if (!latest) {
+    throw new Error(result.conflict.message);
+  }
+  const retry = await storage.execute({
+    ...command,
+    progressVersion: latest.progressVersion,
+    instanceGeneration: latest.instanceGeneration,
+    snapshot: withActivityTimestamps(snapshot, latest, submittedAt),
+  });
+  if (!retry.ok) {
+    throw new Error(retry.conflict.message);
+  }
+}
+
+/** Persists session-level changes (budget, pause, round) without completing a target. */
+export function createSnapshotSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+  return async (storage: LearnerStoragePort) => {
+    await runSnapshotSave(storage, record, snapshot, submittedAt);
+  };
+}
+
+export function createPauseSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+  const paused = markPaused(snapshot, submittedAt);
+  return createSnapshotSave(record, paused, submittedAt);
+}
+
+export function createResumeSave(record: LearnerSaveRecord, snapshot: SessionSnapshot, submittedAt: string) {
+  const resumed = clearPaused(snapshot);
+  return createSnapshotSave(record, resumed, submittedAt);
 }

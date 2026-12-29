@@ -15,4 +15,6 @@ Pure functions for practice flow orchestration. **No storage I/O** and no gradin
 - Unlimited budget (`budgetSeconds: null`) keeps the full pending queue (guided route today).
 - `markPaused` / `clearPaused` update `SessionSnapshot.pausedAtUtc` only; pages persist via existing draft saves.
 
-**Not wired yet:** home “Save & exit”, budget picker UI, B3 focus queues, or replanning after each question in `LearnTargetPage`.
+**Wired in A3.2:** budget presets on `RoutePage`, round queue + remaining time, save & exit / resume from home, per-question duration applied via `applyQuestionDuration`.
+
+**Not wired yet:** B3 focus queues or B5 personal median estimates.

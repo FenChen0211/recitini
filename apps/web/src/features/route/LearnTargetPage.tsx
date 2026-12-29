@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import {
@@ -15,8 +15,24 @@ import { useUiLanguage } from '../../i18n/UiLanguageContext.js';
 import { withUiLanguageSearch } from '../../i18n/resolve-ui-language.js';
 import { buildWireframeClozeBlanks } from '../../session/cloze-wireframe.js';
 import { commitRecallAndCompleteTarget } from '../../session/complete-recall-step.js';
-import { mergeTargetDraft, reconcileTargetDraftEvidence } from './learning-snapshot.js';
-import { createLearningSave, createTargetDraftSave } from './persist-learning.js';
+import {
+  applyQuestionDuration,
+  formatRemainingClock,
+  sessionRoundView,
+} from '../../session/session-round.js';
+import { learnNavigationAfterComplete } from './after-target-complete.js';
+import {
+  completeSnapshotTarget,
+  mergeTargetDraft,
+  reconcileTargetDraftEvidence,
+  updateSnapshotTarget,
+} from './learning-snapshot.js';
+import {
+  createLearningSave,
+  createPauseSave,
+  createResumeSave,
+  createTargetDraftSave,
+} from './persist-learning.js';
 import {
   isOrderCorrect,
   moveCard,
@@ -75,8 +91,15 @@ export function LearnTargetPage() {
   const exercise = useRef(0);
   const saveRef = useRef<ReturnType<typeof createLearningSave> | null>(null);
   const recallCommitRef = useRef<{ result: RecallResult; submittedAt: string } | null>(null);
+  const questionStartedAt = useRef(Date.now());
+  const [clockTick, setClockTick] = useState(0);
+
+  const elapsedSeconds = useCallback(() => {
+    return Math.max(0, (Date.now() - questionStartedAt.current) / 1000);
+  }, []);
 
   useLayoutEffect(() => {
+    questionStartedAt.current = Date.now();
     setCards(null);
     setClozeDraft(null);
     setForgotSaved(false);
@@ -94,7 +117,116 @@ export function LearnTargetPage() {
   const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
 
+  useEffect(() => {
+    if (!state?.snapshot.pausedAtUtc) {
+      return;
+    }
+    const submittedAt = new Date().toISOString();
+    void createResumeSave(state.record, state.snapshot, submittedAt)(storage)
+      .then(() => refreshQuiet())
+      .catch(() => undefined);
+  }, [state, storage, refreshQuiet]);
+
+  useEffect(() => {
+    if (!state || state.snapshot.plan.budget.budgetSeconds === null) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      setClockTick((n) => n + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, [state]);
+
   const displayCards = cards ?? initialCards;
+
+  const sessionView = state ? sessionRoundView(state.snapshot) : null;
+  const displayRemainingSeconds = useMemo(() => {
+    if (!state || state.snapshot.plan.budget.budgetSeconds === null) {
+      return null;
+    }
+    void clockTick;
+    const remaining = sessionView?.remainingSeconds ?? 0;
+    return Math.max(0, remaining - elapsedSeconds());
+  }, [clockTick, elapsedSeconds, sessionView?.remainingSeconds, state]);
+
+  function navigateAfterComplete(completedSnapshot: SessionSnapshot) {
+    const nav = learnNavigationAfterComplete(completedSnapshot);
+    if (nav.kind === 'next_target' && nav.targetId) {
+      void navigate({
+        pathname: `/articles/${articleId}/learn/${encodeURIComponent(nav.targetId)}`,
+        search: langSearch,
+      });
+      return;
+    }
+    void navigate(
+      { pathname: routePath, search: langSearch },
+      {
+        state:
+          nav.kind === 'route_round_done'
+            ? { roundEnded: true }
+            : nav.kind === 'route_article_done'
+              ? { articleComplete: true }
+              : undefined,
+      },
+    );
+  }
+
+  async function saveAndExit() {
+    if (!state || !targetId || saving) {
+      return;
+    }
+    const activeExercise = exercise.current;
+    const submittedAt = new Date().toISOString();
+    let snapshot = updateSnapshotTarget(state.snapshot, targetId);
+    if (isCloze && effectiveClozeDraft) {
+      const reconciled = reconcileTargetDraftEvidence(
+        state.snapshot.targetDrafts[targetId],
+        effectiveClozeDraft,
+      );
+      snapshot = mergeTargetDraft(snapshot, targetId, reconciled);
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      await createPauseSave(state.record, snapshot, submittedAt)(storage);
+      if (exercise.current === activeExercise) {
+        void navigate({ pathname: '/', search: withUiLanguageSearch('', language) });
+      }
+    } catch {
+      if (exercise.current === activeExercise) {
+        setMessage(t('route.saveFailed'));
+      }
+    } finally {
+      if (exercise.current === activeExercise) {
+        setSaving(false);
+      }
+    }
+  }
+
+  const sessionToolbar =
+    state && sessionView ? (
+      <div className="row session-toolbar">
+        {sessionView.timedSession && displayRemainingSeconds !== null ? (
+          <p className="meta" role="status">
+            {t('session.timeOnQuestion', {
+              clock: formatRemainingClock(displayRemainingSeconds),
+            })}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          className="button secondary"
+          disabled={saving}
+          onClick={() => {
+            void saveAndExit();
+          }}
+        >
+          {t('session.saveAndExit')}
+        </button>
+      </div>
+    ) : null;
 
   if (loading) {
     return (
@@ -118,19 +250,26 @@ export function LearnTargetPage() {
   async function finishStep(snapshotOverride?: SessionSnapshot) {
     if (!state || !targetId || saving) return;
     const activeExercise = exercise.current;
-    const snapshot = snapshotOverride ?? state.snapshot;
+    const base = snapshotOverride ?? state.snapshot;
+    const submittedAt = new Date().toISOString();
+    const elapsed = elapsedSeconds();
     saveRef.current ??= createLearningSave(
       state.record,
-      snapshot,
+      base,
       targetId,
-      new Date().toISOString(),
+      submittedAt,
+      elapsed,
     );
     setSaving(true);
     setMessage(null);
     try {
       await saveRef.current(storage);
       if (exercise.current === activeExercise) {
-        void navigate({ pathname: routePath, search: langSearch });
+        const completed = applyQuestionDuration(
+          completeSnapshotTarget(updateSnapshotTarget(base, targetId), targetId),
+          elapsed,
+        );
+        navigateAfterComplete(completed);
       }
     } catch {
       if (exercise.current === activeExercise) setMessage(t('route.saveFailed'));
@@ -171,6 +310,7 @@ export function LearnTargetPage() {
     setSaving(true);
     setMessage(null);
     try {
+      const elapsed = elapsedSeconds();
       await commitRecallAndCompleteTarget(
         storage,
         state.record,
@@ -178,13 +318,18 @@ export function LearnTargetPage() {
         targetId,
         stable.result,
         stable.submittedAt,
+        elapsed,
       );
       if (exercise.current === activeExercise) {
         if (stable.result.finalOutcome === RecallFinalOutcome.Forgot) {
           setForgotSaved(true);
           return;
         }
-        void navigate({ pathname: routePath, search: langSearch });
+        const completed = applyQuestionDuration(
+          completeSnapshotTarget(updateSnapshotTarget(state.snapshot, targetId), targetId),
+          elapsed,
+        );
+        navigateAfterComplete(completed);
       }
     } catch {
       if (exercise.current === activeExercise) {
@@ -216,6 +361,7 @@ export function LearnTargetPage() {
   if (isCloze && step.paragraphId) {
     return (
       <main className="shell">
+        {sessionToolbar}
         <p className="eyebrow">
           {t('route.stepLabel', { n: step.stepNumber, total: state.routePlan.steps.length })}
         </p>
@@ -263,6 +409,7 @@ export function LearnTargetPage() {
   if (isRecall && step.paragraphId) {
     return (
       <main className="shell">
+        {sessionToolbar}
         <p className="eyebrow">
           {t('route.stepLabel', { n: step.stepNumber, total: state.routePlan.steps.length })}
         </p>
@@ -287,6 +434,7 @@ export function LearnTargetPage() {
 
   return (
     <main className="shell">
+      {sessionToolbar}
       <p className="eyebrow">
         {t('route.stepLabel', { n: step.stepNumber, total: state.routePlan.steps.length })}
       </p>
