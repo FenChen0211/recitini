@@ -5,6 +5,7 @@ import {
   type SaveDraftCommand,
   type SessionBudget,
   type SessionSnapshot,
+  type TargetDraftState,
   type TargetId,
 } from '@recitini/contracts';
 import { applyQuestionDuration } from '../../session/session-round.js';
@@ -255,6 +256,10 @@ function mergeSessionSnapshot(
   merged = incoming.pausedAtUtc ? markPaused(merged, incoming.pausedAtUtc) : clearPaused(merged);
 
   for (const [targetKey, draft] of Object.entries(incoming.targetDrafts)) {
+    const previous = record.learningSnapshot?.targetDrafts[targetKey];
+    if (previous && sameDraft(previous, draft)) {
+      continue;
+    }
     merged = mergeTargetDraft(
       merged,
       targetKey,
@@ -264,11 +269,19 @@ function mergeSessionSnapshot(
   if (incoming.clozeRetries) {
     const retries = { ...merged.clozeRetries };
     for (const [id, retry] of Object.entries(incoming.clozeRetries)) {
+      const previous = record.learningSnapshot?.clozeRetries?.[id];
+      if (previous && sameDraft(previous, retry)) {
+        continue;
+      }
       retries[id] = reconcileTargetDraftEvidence(retries[id], retry);
     }
     merged = { ...merged, clozeRetries: retries };
   }
   return merged;
+}
+
+function sameDraft(left: TargetDraftState, right: TargetDraftState): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
 /** Persists session-level changes (budget, pause, round) without completing a target. */

@@ -140,7 +140,7 @@ export function LearnTargetPage() {
   }, [state, storage, refreshQuiet]);
 
   useEffect(() => {
-    if (!state || state.snapshot.plan.budget.budgetSeconds === null) {
+    if (forgotSaved || !state || state.snapshot.plan.budget.budgetSeconds === null) {
       return;
     }
     const id = window.setInterval(() => {
@@ -149,7 +149,7 @@ export function LearnTargetPage() {
     return () => {
       window.clearInterval(id);
     };
-  }, [state]);
+  }, [state, forgotSaved]);
 
   const retry = state && targetId ? state.snapshot.completedTargetIds.includes(targetId) : false;
   const savedSortOrder =
@@ -168,8 +168,9 @@ export function LearnTargetPage() {
       return null;
     }
     const remaining = sessionView?.remainingSeconds ?? 0;
+    if (forgotSaved) return remaining;
     return Math.max(0, remaining - elapsedSeconds() - clockTick * 0);
-  }, [clockTick, elapsedSeconds, sessionView?.remainingSeconds, state]);
+  }, [clockTick, elapsedSeconds, forgotSaved, sessionView?.remainingSeconds, state]);
 
   async function navigateAfterComplete(fallbackSnapshot: SessionSnapshot) {
     if (!state) {
@@ -310,14 +311,17 @@ export function LearnTargetPage() {
         elapsed,
       );
       if (exercise.current === activeExercise) {
-        if (stable.result.finalOutcome === RecallFinalOutcome.Forgot) {
-          setForgotSaved(true);
-          return;
-        }
         const fallback = applyQuestionDuration(
           completeSnapshotTarget(updateSnapshotTarget(state.snapshot, targetId), targetId),
           elapsed,
         );
+        if (stable.result.finalOutcome === RecallFinalOutcome.Forgot) {
+          await refreshQuiet();
+          if (exercise.current !== activeExercise) return;
+          pauseSaveRef.current = null;
+          setForgotSaved(true);
+          return;
+        }
         await navigateAfterComplete(fallback);
       }
     } catch {
@@ -347,7 +351,10 @@ export function LearnTargetPage() {
     try {
       if (!pauseSaveRef.current) {
         const submittedAt = new Date().toISOString();
-        let snapshot = updateSnapshotTarget(state.snapshot, targetId);
+        // The revealed answer is already settled. Keep its next target and charged duration.
+        let snapshot = forgotSaved
+          ? state.snapshot
+          : updateSnapshotTarget(state.snapshot, targetId);
         if (isCloze && effectiveClozeDraft) {
           const reconciled = reconcileTargetDraftEvidence(
             state.snapshot.targetDrafts[targetId],
@@ -364,13 +371,13 @@ export function LearnTargetPage() {
             targetId,
             sortDraftFromCards(targetId, displayCards),
           );
-        } else if (isRecall) {
+        } else if (isRecall && !forgotSaved) {
           const text = recallText ?? savedRecallText ?? '';
           if (recallText !== null || (savedRecallText ?? '').trim().length > 0) {
             snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
           }
         }
-        if (snapshot.plan.budget.budgetSeconds !== null) {
+        if (!forgotSaved && snapshot.plan.budget.budgetSeconds !== null) {
           snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
         }
         pauseSaveRef.current = createPauseSave(state.record, snapshot, submittedAt);

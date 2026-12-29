@@ -515,6 +515,46 @@ describe.each([
     expect(record?.recallResults).toMatchObject([{ finalOutcome: 'forgot' }]);
   });
 
+  it('does not charge forgotten recall again when saving and exiting', async () => {
+    let now = Date.parse('2026-12-29T10:00:00.000Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const storage = create();
+    window.history.pushState({}, '', '/?lang=en');
+    render(<App storage={storage} />);
+    await follow('Open paragraph 2');
+    await follow('Learning route');
+    fireEvent.click(await screen.findByRole('button', { name: '5 min' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start' }));
+    await screen.findByText('Submit order');
+    now += 30_000;
+    submitParagraphs();
+    await screen.findByText('Sentence order · p2');
+    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    await follow('Resume');
+    await screen.findByText('Submit order');
+    await follow('Skip (no completion)');
+    const step = (await screen.findByText('Paragraph recall · p1')).closest('li');
+    if (!step) throw new Error('missing recall step');
+    fireEvent.click(within(step).getByRole('link'));
+    const forgot = await screen.findByText('Cannot recall');
+    now += 60_000;
+    fireEvent.click(forgot);
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    const settled = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(settled?.learningSnapshot?.plan.budget.usedSeconds).toBe(90);
+    now += 5_000;
+    fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
+    await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
+    const paused = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(paused?.learningSnapshot?.plan.budget.usedSeconds).toBe(90);
+    expect(paused?.learningSnapshot?.currentTargetId).toBe(
+      settled?.learningSnapshot?.currentTargetId,
+    );
+    expect(paused?.recallResults).toHaveLength(1);
+  });
+
   it('resumes the most recently practiced article across remounts, regardless of title', async () => {
     const storage = create();
     await openDemo(storage);
