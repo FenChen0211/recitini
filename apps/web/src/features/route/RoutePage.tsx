@@ -18,10 +18,10 @@ import { createResumeSave, createSnapshotSave } from './persist-learning.js';
 import { useArticleLearning } from './use-article-learning.js';
 import { WireframeRouteKind } from './wireframe-route.js';
 
-type RouteLocationState = {
+interface RouteLocationState {
   readonly roundEnded?: boolean;
   readonly articleComplete?: boolean;
-};
+}
 
 export function RoutePage() {
   const { articleId } = useParams<{ articleId: string }>();
@@ -62,7 +62,7 @@ export function RoutePage() {
     );
   }
 
-  const { article, snapshot, routePlan } = state;
+  const { article, snapshot, routePlan, record } = state;
   const view = sessionRoundView(snapshot);
   const done = completedCount(snapshot.completedTargetIds, routePlan);
   const total = routePlan.steps.length;
@@ -77,7 +77,7 @@ export function RoutePage() {
   });
 
   async function persistSession(nextSnapshot: typeof snapshot, submittedAt: string) {
-    await createSnapshotSave(state!.record, nextSnapshot, submittedAt)(storage);
+    await createSnapshotSave(record, nextSnapshot, submittedAt)(storage);
     reload();
   }
 
@@ -108,7 +108,7 @@ export function RoutePage() {
     setSessionMessage(null);
     const submittedAt = new Date().toISOString();
     try {
-      await createResumeSave(state!.record, snapshot, submittedAt)(storage);
+      await createResumeSave(record, snapshot, submittedAt)(storage);
       reload();
       void navigate(learnPath(continueTarget));
     } catch {

@@ -3,8 +3,6 @@ import type { LearnerStoragePort, TargetId } from '@recitini/contracts';
 import { BUILTIN_DEMO_DOCUMENTS } from '../library/demo-articles.js';
 import { resolveContinueTargetId, sessionRoundView } from '../../session/session-round.js';
 import { routePlanForArticle } from './learning-snapshot.js';
-import { firstIncompleteTargetId } from './route-progress.js';
-
 export interface ContinueLearningTarget {
   readonly articleId: string;
   readonly contentVersion: string;

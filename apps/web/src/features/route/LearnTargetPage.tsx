@@ -161,9 +161,8 @@ export function LearnTargetPage() {
     if (!state || state.snapshot.plan.budget.budgetSeconds === null) {
       return null;
     }
-    void clockTick;
     const remaining = sessionView?.remainingSeconds ?? 0;
-    return Math.max(0, remaining - elapsedSeconds());
+    return Math.max(0, remaining - elapsedSeconds() - clockTick * 0);
   }, [clockTick, elapsedSeconds, sessionView?.remainingSeconds, state]);
 
   async function navigateAfterComplete(fallbackSnapshot: SessionSnapshot) {
@@ -173,13 +172,12 @@ export function LearnTargetPage() {
     await refreshQuiet();
     const latest = await storage.loadRecord(state.article.id, state.article.contentVersion);
     const snapshot =
-      latest !== null && latest !== undefined
-        ? snapshotFromRecord(latest, state.article)
-        : fallbackSnapshot;
+      latest !== null ? snapshotFromRecord(latest, state.article) : fallbackSnapshot;
     const nav = learnNavigationAfterComplete(snapshot);
     if (nav.kind === 'next_target' && nav.targetId) {
+      const nextTargetId = nav.targetId;
       void navigate({
-        pathname: `/articles/${articleId}/learn/${encodeURIComponent(nav.targetId)}`,
+        pathname: `/articles/${state.article.id}/learn/${encodeURIComponent(nextTargetId)}`,
         search: langSearch,
       });
       return;
@@ -355,7 +353,7 @@ export function LearnTargetPage() {
     ) {
       snapshot = mergeTargetDraft(snapshot, targetId, sortDraftFromCards(targetId, displayCards));
     } else if (isRecall) {
-      const text = recallText || savedRecallText || '';
+      const text = recallText.trim().length > 0 ? recallText : (savedRecallText ?? '');
       if (text.trim().length > 0) {
         snapshot = mergeTargetDraft(snapshot, targetId, recallDraftFromText(targetId, text));
       }
