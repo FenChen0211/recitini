@@ -9,6 +9,7 @@ import { ImportPage } from './features/library/ImportPage.js';
 import { ImportPreviewPage } from './features/library/ImportPreviewPage.js';
 import { LearnTargetPage } from './features/route/LearnTargetPage.js';
 import { RoutePage } from './features/route/RoutePage.js';
+import { StatsPage } from './features/stats/StatsPage.js';
 
 import './App.css';
 
@@ -23,6 +24,7 @@ export function App({ storage }: { storage?: LearnerStoragePort }) {
         <Route path="/articles/:articleId" element={<ArticleDetailPage />} />
         <Route path="/articles/:articleId/learn" element={<RoutePage />} />
         <Route path="/articles/:articleId/learn/:targetId" element={<LearnTargetPage />} />
+        <Route path="/stats" element={<StatsPage />} />
       </Routes>
     </AppProviders>
   );

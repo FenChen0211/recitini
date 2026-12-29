@@ -122,7 +122,65 @@ export type MessageKey =
   | 'practice.recallReview'
   | 'practice.recallExact'
   | 'practice.selfPass'
-  | 'practice.selfFail';
+  | 'practice.selfFail'
+  | 'home.stats'
+  | 'stats.title'
+  | 'stats.backHome'
+  | 'stats.sampleNotice'
+  | 'stats.loading'
+  | 'stats.failed'
+  | 'stats.retry'
+  | 'stats.emptyTitle'
+  | 'stats.emptyLead'
+  | 'stats.overviewHeading'
+  | 'stats.streakLabel'
+  | 'stats.streakValue'
+  | 'stats.effectiveTimeLabel'
+  | 'stats.independentLabel'
+  | 'stats.articlesTouchedLabel'
+  | 'stats.queuesDue'
+  | 'stats.queuesWeak'
+  | 'stats.calendarHeading'
+  | 'stats.calendarLegend'
+  | 'stats.calendarDayIdle'
+  | 'stats.calendarDayLabel'
+  | 'stats.trendHeading'
+  | 'stats.trendLead'
+  | 'stats.accuracyAverage'
+  | 'stats.trendEmpty'
+  | 'stats.trendAccuracyAria'
+  | 'stats.hintHeading'
+  | 'stats.hintLead'
+  | 'stats.hintAverage'
+  | 'stats.hintAria'
+  | 'stats.weeklySeconds'
+  | 'stats.articlesHeading'
+  | 'stats.heatmapHeading'
+  | 'stats.heatmapLead'
+  | 'stats.weakHeading'
+  | 'stats.weakEmpty'
+  | 'stats.paragraphLabel'
+  | 'stats.articleProgress'
+  | 'stats.articleDue'
+  | 'stats.dueBadge'
+  | 'stats.weakBadge'
+  | 'stats.cardPassRate'
+  | 'stats.cardIndependentCount'
+  | 'stats.cardLastOutcome'
+  | 'stats.cardClozePractice'
+  | 'stats.cardDelayedTyping'
+  | 'stats.cardVerified'
+  | 'stats.heatUnpracticed'
+  | 'stats.heatPending'
+  | 'stats.heatIndependent'
+  | 'stats.heatNeedsPractice'
+  | 'stats.heatForgot'
+  | 'stats.heatDue'
+  | 'stats.outcomeIndependent'
+  | 'stats.outcomeNeedsPractice'
+  | 'stats.outcomePartial'
+  | 'stats.outcomeForgot'
+  | 'stats.outcomeNone';
 
 const zh: Record<MessageKey, string> = {
   'home.language': '界面语言',
@@ -248,6 +306,64 @@ const zh: Record<MessageKey, string> = {
   'practice.recallExact': '与原文一致',
   'practice.selfPass': '独立想起',
   'practice.selfFail': '还需要练',
+  'home.stats': '学习统计',
+  'stats.title': '学习统计',
+  'stats.backHome': '返回首页',
+  'stats.sampleNotice': '预览示例数据：仅用于界面线框演示，不代表真实学习记录。',
+  'stats.loading': '正在读取统计数据…',
+  'stats.failed': '无法读取统计数据，请重试。',
+  'stats.retry': '重试',
+  'stats.emptyTitle': '还没有学习记录',
+  'stats.emptyLead': '开始练习后，这里会显示连续学习天数、有效学习时间、回忆正确率和段落热力图。',
+  'stats.overviewHeading': '学习概览',
+  'stats.streakLabel': '连续学习',
+  'stats.streakValue': '{days} 天',
+  'stats.effectiveTimeLabel': '累计有效学习时间',
+  'stats.independentLabel': '独立背出的段落',
+  'stats.articlesTouchedLabel': '已练文章',
+  'stats.queuesDue': '今日待复习 {count} 段',
+  'stats.queuesWeak': '薄弱段落 {count} 段',
+  'stats.calendarHeading': '最近 30 天学习日历',
+  'stats.calendarLegend': '颜色越深表示当天有效学习时间越长；空白表示当天没有练习。',
+  'stats.calendarDayIdle': '{day}：未学习',
+  'stats.calendarDayLabel': '{day}：学习 {duration}',
+  'stats.trendHeading': '正确率变化趋势',
+  'stats.trendLead': '按周查看首次独立回忆正确率（与隔日独立回忆分开统计）。',
+  'stats.accuracyAverage': '平均正确率',
+  'stats.trendEmpty': '暂无趋势数据。',
+  'stats.trendAccuracyAria': '{week} 正确率 {rate}',
+  'stats.hintHeading': '提示依赖率',
+  'stats.hintLead': '按周查看需要提示的比例，数值越低越独立。',
+  'stats.hintAverage': '平均提示依赖率',
+  'stats.hintAria': '{week} 提示依赖率 {rate}',
+  'stats.weeklySeconds': '本周期有效学习时长合计 {duration}（单周最多 {max}）',
+  'stats.articlesHeading': '文章掌握情况',
+  'stats.heatmapHeading': '段落薄弱热力图',
+  'stats.heatmapLead': '每段按复习状态标色，方便找出还需要多练的段落。',
+  'stats.weakHeading': '优先薄弱段落',
+  'stats.weakEmpty': '暂时没有薄弱段落，继续保持！',
+  'stats.paragraphLabel': '段落 {id}',
+  'stats.articleProgress': '独立 {independent}/{total} 段 · 薄弱 {weak} 段',
+  'stats.articleDue': '最近复习日：{day}',
+  'stats.dueBadge': '今日到期',
+  'stats.weakBadge': '薄弱',
+  'stats.cardPassRate': '近期通过 {passed}/{graded} 轮',
+  'stats.cardIndependentCount': '独立回忆 {count} 次',
+  'stats.cardLastOutcome': '上次结果：{outcome}',
+  'stats.cardClozePractice': '填空首答正确率 {rate}（{count} 空）',
+  'stats.cardDelayedTyping': '隔日默写通过率 {rate}（{count} 次）',
+  'stats.cardVerified': '已验证 {verified} 处 · 待验证 {pending} 处',
+  'stats.heatUnpracticed': '未练习',
+  'stats.heatPending': '已练待验证',
+  'stats.heatIndependent': '独立掌握',
+  'stats.heatNeedsPractice': '需要多练',
+  'stats.heatForgot': '忘记',
+  'stats.heatDue': '待复习',
+  'stats.outcomeIndependent': '独立背出',
+  'stats.outcomeNeedsPractice': '需要多练',
+  'stats.outcomePartial': '部分想起',
+  'stats.outcomeForgot': '忘记',
+  'stats.outcomeNone': '暂无记录',
 };
 
 const en: Record<MessageKey, string> = {
@@ -379,6 +495,67 @@ const en: Record<MessageKey, string> = {
   'practice.recallExact': 'Matches the original',
   'practice.selfPass': 'Recalled independently',
   'practice.selfFail': 'Needs more practice',
+  'home.stats': 'Statistics',
+  'stats.title': 'Learning statistics',
+  'stats.backHome': 'Back to home',
+  'stats.sampleNotice': 'Preview sample data: wireframe demo only, not real learning history.',
+  'stats.loading': 'Loading statistics…',
+  'stats.failed': 'Could not load statistics.',
+  'stats.retry': 'Retry',
+  'stats.emptyTitle': 'No learning history yet',
+  'stats.emptyLead':
+    'Once you start practicing, your streak, effective study time, recall accuracy and paragraph heat map appear here.',
+  'stats.overviewHeading': 'Learning overview',
+  'stats.streakLabel': 'Current streak',
+  'stats.streakValue': '{days} days',
+  'stats.effectiveTimeLabel': 'Total effective time',
+  'stats.independentLabel': 'Paragraphs recalled independently',
+  'stats.articlesTouchedLabel': 'Articles touched',
+  'stats.queuesDue': '{count} due for review today',
+  'stats.queuesWeak': '{count} weak paragraphs',
+  'stats.calendarHeading': 'Last 30 days',
+  'stats.calendarLegend':
+    'Darker cells mean more effective study time that day; blank means no practice.',
+  'stats.calendarDayIdle': '{day}: no study',
+  'stats.calendarDayLabel': '{day}: {duration} studied',
+  'stats.trendHeading': 'Accuracy trend',
+  'stats.trendLead':
+    'Weekly first independent recall pass rate, shown separately from later-day independent recall.',
+  'stats.accuracyAverage': 'Average accuracy',
+  'stats.trendEmpty': 'No trend data yet.',
+  'stats.trendAccuracyAria': '{week} accuracy {rate}',
+  'stats.hintHeading': 'Hint dependency rate',
+  'stats.hintLead': 'Weekly share of answers that needed help; lower is more independent.',
+  'stats.hintAverage': 'Average hint dependency',
+  'stats.hintAria': '{week} hint dependency {rate}',
+  'stats.weeklySeconds': 'Total effective time this period {duration} (max single week {max})',
+  'stats.articlesHeading': 'Article mastery',
+  'stats.heatmapHeading': 'Paragraph weak-spot heat map',
+  'stats.heatmapLead': 'Each paragraph is colored by review state to spot weak spots quickly.',
+  'stats.weakHeading': 'Weak paragraphs to focus on',
+  'stats.weakEmpty': 'No weak paragraphs right now. Keep it up!',
+  'stats.paragraphLabel': 'Paragraph {id}',
+  'stats.articleProgress': '{independent}/{total} independent · {weak} weak',
+  'stats.articleDue': 'Earliest review: {day}',
+  'stats.dueBadge': 'Due today',
+  'stats.weakBadge': 'Weak',
+  'stats.cardPassRate': 'Recent pass {passed}/{graded} rounds',
+  'stats.cardIndependentCount': '{count} independent recalls',
+  'stats.cardLastOutcome': 'Last result: {outcome}',
+  'stats.cardClozePractice': 'Cloze first-try accuracy {rate} ({count} blanks)',
+  'stats.cardDelayedTyping': 'Later-day typing pass rate {rate} ({count} tries)',
+  'stats.cardVerified': '{verified} verified · {pending} pending verification',
+  'stats.heatUnpracticed': 'Not practiced',
+  'stats.heatPending': 'Practiced, pending verification',
+  'stats.heatIndependent': 'Independent',
+  'stats.heatNeedsPractice': 'Needs practice',
+  'stats.heatForgot': 'Forgot',
+  'stats.heatDue': 'Due for review',
+  'stats.outcomeIndependent': 'Recalled independently',
+  'stats.outcomeNeedsPractice': 'Needs practice',
+  'stats.outcomePartial': 'Partially recalled',
+  'stats.outcomeForgot': 'Forgot',
+  'stats.outcomeNone': 'No record yet',
 };
 
 const catalogs: Record<UiLanguage, Record<MessageKey, string>> = { zh, en };
