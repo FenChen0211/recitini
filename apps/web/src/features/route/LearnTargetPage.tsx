@@ -95,7 +95,11 @@ export function LearnTargetPage() {
   const exercise = useRef(0);
   const saveRef = useRef<ReturnType<typeof createLearningSave> | null>(null);
   const pauseSaveRef = useRef<ReturnType<typeof createPauseSave> | null>(null);
-  const recallCommitRef = useRef<{ result: RecallResult; submittedAt: string } | null>(null);
+  const recallCommitRef = useRef<{
+    result: RecallResult;
+    submittedAt: string;
+    elapsed: number;
+  } | null>(null);
   const questionStartedAt = useRef(Date.now());
   const [clockTick, setClockTick] = useState(0);
 
@@ -295,12 +299,16 @@ export function LearnTargetPage() {
       return;
     }
     const activeExercise = exercise.current;
-    recallCommitRef.current ??= { result, submittedAt: new Date().toISOString() };
+    recallCommitRef.current ??= {
+      result,
+      submittedAt: new Date().toISOString(),
+      elapsed: elapsedSeconds(),
+    };
     const stable = recallCommitRef.current;
     setSaving(true);
     setMessage(null);
     try {
-      const elapsed = elapsedSeconds();
+      const elapsed = stable.elapsed;
       await commitRecallAndCompleteTarget(
         storage,
         state.record,

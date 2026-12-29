@@ -126,6 +126,23 @@ describe('commitRecallAndCompleteTarget', () => {
 
     const final = await storage.loadRecord(DEMO_EN_DOCUMENT.id, DEMO_EN_DOCUMENT.contentVersion);
     expect(final?.learningSnapshot?.plan.budget.usedSeconds).toBe(45);
+    if (!final?.learningSnapshot) throw new Error('missing completed snapshot');
+    const fresh = { ...result, roundId: 'fresh-retry' };
+    for (let i = 0; i < 2; i++) {
+      await commitRecallAndCompleteTarget(
+        storage,
+        final,
+        final.learningSnapshot,
+        recallTarget,
+        fresh,
+        '2026-12-29T08:01:02.000Z',
+        60,
+      );
+    }
+    const retried = await storage.loadRecord(DEMO_EN_DOCUMENT.id, DEMO_EN_DOCUMENT.contentVersion);
+    expect(retried?.learningSnapshot?.plan.budget.usedSeconds).toBe(105);
+    expect(retried?.recallResults).toHaveLength(2);
+    expect(retried?.learningSnapshot?.completedTargetIds).toEqual([recallTarget]);
   });
 
   it('replays completion save after recall commit without changing the recall payload', async () => {
@@ -265,6 +282,18 @@ describe('commitRecallAndCompleteTarget', () => {
 
     const final = await storage.loadRecord(DEMO_EN_DOCUMENT.id, DEMO_EN_DOCUMENT.contentVersion);
     expect(final?.recallResults).toHaveLength(1);
-    expect(final?.learningSnapshot?.completedTargetIds).toContain(recallTarget);
+    expect(final?.learningSnapshot?.completedTargetIds).toEqual([paragraphTarget, recallTarget]);
+    // Lost acknowledgement after rebasing on the other tab's completion.
+    await commitRecallAndCompleteTarget(
+      storage,
+      record,
+      snapshot,
+      recallTarget,
+      result,
+      '2026-12-29T08:00:02.000Z',
+    );
+    expect(await storage.loadRecord(DEMO_EN_DOCUMENT.id, DEMO_EN_DOCUMENT.contentVersion)).toEqual(
+      final,
+    );
   });
 });

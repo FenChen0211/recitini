@@ -90,6 +90,8 @@ export interface SaveDraftCommand {
 
 export interface CommitRecallCommand {
   readonly kind: 'commit_recall';
+  /** When supplied, persist the guided step and its time in the same transaction. */
+  readonly completedSnapshot?: SessionSnapshot;
   readonly operationId: OperationId;
   readonly instanceGeneration: InstanceGeneration;
   readonly progressVersion: ProgressVersion;

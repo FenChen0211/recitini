@@ -18,7 +18,7 @@ import {
   updateSnapshotTarget,
 } from './learning-snapshot.js';
 
-function withActivityTimestamps(
+export function withActivityTimestamps(
   snapshot: SessionSnapshot,
   record: LearnerSaveRecord,
   submittedAt: string,
