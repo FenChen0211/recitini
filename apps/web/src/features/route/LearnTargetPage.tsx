@@ -113,6 +113,7 @@ export function LearnTargetPage() {
     setClozeDraft(null);
     setRecallText(null);
     setForgotSaved(false);
+    setPausePending(false);
     setMessage(null);
     setSaving(false);
     // Invalidate pending callbacks on navigation, including browser Back.
@@ -125,6 +126,8 @@ export function LearnTargetPage() {
   }, [articleId, contentVersion, targetId, storage]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pausePending, setPausePending] = useState(false);
+  const editingLocked = saving || pausePending;
   const [forgotSaved, setForgotSaved] = useState(false);
   const [clozeDraft, setClozeDraft] = useState<TargetDraftState | null>(null);
   const [recallText, setRecallText] = useState<string | null>(null);
@@ -144,7 +147,12 @@ export function LearnTargetPage() {
   }, [state, storage, refreshQuiet]);
 
   useEffect(() => {
-    if (forgotSaved || !state || state.snapshot.plan.budget.budgetSeconds === null) {
+    if (
+      pausePending ||
+      forgotSaved ||
+      !state ||
+      state.snapshot.plan.budget.budgetSeconds === null
+    ) {
       return;
     }
     const id = window.setInterval(() => {
@@ -153,7 +161,7 @@ export function LearnTargetPage() {
     return () => {
       window.clearInterval(id);
     };
-  }, [state, forgotSaved]);
+  }, [state, forgotSaved, pausePending]);
 
   const retry = state && targetId ? state.snapshot.completedTargetIds.includes(targetId) : false;
   const savedSortOrder =
@@ -208,7 +216,7 @@ export function LearnTargetPage() {
   const sessionToolbar =
     state && sessionView ? (
       <div className="row session-toolbar">
-        {sessionView.timedSession && displayRemainingSeconds !== null ? (
+        {!pausePending && sessionView.timedSession && displayRemainingSeconds !== null ? (
           <p className="meta" role="status">
             {t('session.timeOnQuestion', {
               clock: formatRemainingClock(displayRemainingSeconds),
@@ -389,6 +397,7 @@ export function LearnTargetPage() {
           snapshot = applyQuestionDuration(snapshot, elapsedSeconds());
         }
         pauseSaveRef.current = createPauseSave(state.record, snapshot, submittedAt);
+        setPausePending(true);
       }
       await pauseSaveRef.current(storage);
       if (exercise.current === activeExercise) {
@@ -396,7 +405,7 @@ export function LearnTargetPage() {
       }
     } catch {
       if (exercise.current === activeExercise) {
-        setMessage(t('route.saveFailed'));
+        setMessage(t('session.pauseFailed'));
       }
     } finally {
       if (exercise.current === activeExercise) {
@@ -431,7 +440,7 @@ export function LearnTargetPage() {
           {...(!retry && state.snapshot.targetDrafts[targetId]
             ? { initialDraft: state.snapshot.targetDrafts[targetId] }
             : {})}
-          disabled={saving}
+          disabled={editingLocked}
           onDraftChange={setClozeDraft}
           onAttemptEvidence={(draft) => {
             void persistClozeEvidence(draft);
@@ -442,7 +451,7 @@ export function LearnTargetPage() {
           <button
             type="button"
             className="button"
-            disabled={saving || !clozeReady}
+            disabled={editingLocked || !clozeReady}
             onClick={() => {
               if (!effectiveClozeDraft) {
                 return;
@@ -475,7 +484,7 @@ export function LearnTargetPage() {
           forgotSaved={forgotSaved}
           article={state.article}
           paragraphId={step.paragraphId}
-          disabled={saving}
+          disabled={editingLocked}
           {...(savedRecallText ? { initialText: savedRecallText } : {})}
           onTextChange={setRecallText}
           onRoundCommitted={(result) => {
@@ -508,7 +517,7 @@ export function LearnTargetPage() {
               <div className="row">
                 <button
                   type="button"
-                  disabled={index === 0 || saving}
+                  disabled={index === 0 || editingLocked}
                   onClick={() => {
                     setCards(moveCard(displayCards, index, -1));
                   }}
@@ -517,7 +526,7 @@ export function LearnTargetPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={index === displayCards.length - 1 || saving}
+                  disabled={index === displayCards.length - 1 || editingLocked}
                   onClick={() => {
                     setCards(moveCard(displayCards, index, 1));
                   }}
@@ -536,7 +545,7 @@ export function LearnTargetPage() {
         <button
           type="button"
           className="button"
-          disabled={saving}
+          disabled={editingLocked}
           onClick={() => {
             if (!isOrderCorrect(displayCards, canonicalIds)) {
               setMessage(t('route.sortWrong'));

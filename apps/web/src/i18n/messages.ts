@@ -71,6 +71,7 @@ export type MessageKey =
   | 'route.skipNoProgress'
   | 'route.placeholderA3'
   | 'route.retryNote'
+  | 'session.pauseFailed'
   | 'route.saveFailed'
   | 'route.saving'
   | 'route.preparing'
@@ -195,6 +196,7 @@ const zh: Record<MessageKey, string> = {
   'route.skipNoProgress': '跳关（不记完成）',
   'route.placeholderA3': '填空与段落回忆将在 A3 接入。跳关不会增加完成进度。',
   'route.retryNote': '已完成的目标重练不会重复增加进度。',
+  'session.pauseFailed': '未能确认保存。答题已暂停，请再次点击“保存并退出”。',
   'route.saveFailed': '保存进度失败，请重试。',
   'route.saving': '保存中…',
   'route.preparing': '正在准备学习进度…',
@@ -323,6 +325,7 @@ const en: Record<MessageKey, string> = {
   'route.skipNoProgress': 'Skip (no completion)',
   'route.placeholderA3': 'Cloze and recall arrive in A3. Skipping does not add progress.',
   'route.retryNote': 'Re-practicing a finished step does not increase progress twice.',
+  'session.pauseFailed': 'Save not confirmed. Editing is paused. Try Save & exit again.',
   'route.saveFailed': 'Could not save progress.',
   'route.saving': 'Saving…',
   'route.preparing': 'Preparing your learning progress…',

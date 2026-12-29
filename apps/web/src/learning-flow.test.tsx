@@ -173,7 +173,11 @@ it('replays a committed pause after a lost acknowledgement without double chargi
       throw new Error('lost acknowledgement');
     });
   fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
-  await screen.findByRole('alert');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Editing is paused');
+  expect(screen.getByRole('button', { name: 'Submit order' })).toBeDisabled();
+  for (const button of screen.getAllByRole('button', { name: /Move/ }))
+    expect(button).toBeDisabled();
+  now += 10_000;
   fireEvent.click(screen.getByRole('button', { name: 'Save & exit' }));
   await screen.findByRole('heading', { name: 'Memorize long passages, one step at a time' });
   expect(writes.mock.calls[1]).toEqual(writes.mock.calls[0]);
