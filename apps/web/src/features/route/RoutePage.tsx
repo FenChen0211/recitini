@@ -92,7 +92,7 @@ export function RoutePage() {
                 <div>
                   <span className="meta">
                     {t('route.stepLabel', { n: step.stepNumber, total })}
-                    {sortable ? ` · ${t('route.sortBadge')}` : ` · ${t('route.a3Badge')}`}
+                    {sortable ? ` · ${t('route.sortBadge')}` : ` · ${t('route.practiceBadge')}`}
                   </span>
                   <p>{t(step.labelKey, step.labelParams)}</p>
                 </div>

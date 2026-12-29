@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createMemoryLearnerStorage,
   createIndexedDbLearnerStorage,
 } from './adapters/storage/index.js';
+import { buildWireframeClozeBlanks } from './session/cloze-wireframe.js';
 import { App } from './App.js';
 import { DEMO_EN_DOCUMENT as demo } from './features/library/demo-articles.js';
 import { clearImportDraft } from './features/library/import-draft.js';
@@ -14,6 +15,53 @@ afterEach(() => {
   vi.restoreAllMocks();
   clearImportDraft();
 });
+
+it.each([
+  {
+    lang: 'zh',
+    submit: '提交回忆',
+    missing: '漏写',
+    extra: '多写',
+    replaced: '原文',
+    actual: '你的输入',
+  },
+  {
+    lang: 'en',
+    submit: 'Submit recall',
+    missing: 'Missing',
+    extra: 'Extra',
+    replaced: 'Original',
+    actual: 'Your answer',
+  },
+])(
+  'localizes recall differences without changing the English passage ($lang)',
+  async ({ lang, submit, missing, extra, replaced, actual }) => {
+    const target = encodeURIComponent(demo.id + ':recall-stub:p1');
+    const path = '/articles/' + demo.id + '/learn/' + target + '?lang=' + lang;
+    for (const [answer, label, word] of [
+      ['Dawn light', missing, 'slides'],
+      ['Morning light slides across the quiet classroom. 你好', extra, '你好'],
+    ] as const) {
+      window.history.pushState({}, '', path);
+      const app = render(<App storage={createMemoryLearnerStorage()} />);
+      fireEvent.change(await screen.findByRole('textbox'), { target: { value: answer } });
+      fireEvent.click(screen.getByText(submit));
+      const list = screen.getByRole('list');
+      expect(list).toHaveTextContent(label);
+      expect(list).toHaveTextContent(word);
+      if (answer === 'Dawn light') {
+        expect(list).toHaveTextContent(replaced);
+        expect(list).toHaveTextContent(actual);
+        expect(list).toHaveTextContent('Morning');
+        expect(list).toHaveTextContent('Dawn');
+      }
+      expect(
+        screen.getByText('Morning light slides across the quiet classroom.'),
+      ).toBeInTheDocument();
+      app.unmount();
+    }
+  },
+);
 
 async function follow(name: string) {
   fireEvent.click(await screen.findByRole('link', { name }));
@@ -73,6 +121,79 @@ it('does not redirect after leaving a pending exercise save', async () => {
   expect(record?.learningSnapshot?.completedTargetIds).toHaveLength(1);
 });
 
+it('keeps cloze first-result after leaving the step', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  const clozeStep = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!clozeStep) throw new Error('missing cloze step');
+  fireEvent.click(within(clozeStep).getByRole('link'));
+  await screen.findByRole('button', { name: 'Check' });
+  const input = screen.getAllByRole('textbox')[0];
+  if (!input) throw new Error('missing cloze input');
+  fireEvent.change(input, { target: { value: 'definitely-wrong' } });
+  const checkButtons = screen.getAllByRole('button', { name: 'Check' });
+  const firstCheck = checkButtons[0];
+  if (!firstCheck) throw new Error('missing check button');
+  fireEvent.click(firstCheck);
+  await screen.findByText('First try: incorrect');
+  await follow('Skip (no completion)');
+  const again = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!again) throw new Error('missing cloze step after skip');
+  fireEvent.click(within(again).getByRole('link'));
+  await screen.findByText('First try: incorrect');
+  const record = await storage.loadRecord(demo.id, demo.contentVersion);
+  expect(
+    record?.learningSnapshot?.targetDrafts['demo-en-passage:cloze-stub:p1']?.blankDrafts?.some(
+      (row) => row.firstResult,
+    ),
+  ).toBe(true);
+});
+
+it('enables cloze completion after resuming a fully checked step', async () => {
+  const storage = createMemoryLearnerStorage();
+  window.history.pushState({}, '', '/?lang=en');
+  render(<App storage={storage} />);
+  await follow('Open paragraph 2');
+  await follow('Learning route');
+  const clozeStep = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!clozeStep) throw new Error('missing cloze step');
+  fireEvent.click(within(clozeStep).getByRole('link'));
+  await screen.findByRole('button', { name: 'Check' });
+
+  const inputs = screen.getAllByRole('textbox');
+  for (const [index, input] of inputs.entries()) {
+    fireEvent.change(input, { target: { value: `answer-${String(index)}` } });
+    const checkButtons = screen.getAllByRole('button', { name: 'Check' });
+    const check = checkButtons[index];
+    if (!check) throw new Error('missing check button');
+    fireEvent.click(check);
+    await screen.findByText(/First try:/);
+  }
+
+  const complete = screen.getByRole('button', { name: 'Complete step' });
+  expect(complete).not.toHaveAttribute('disabled');
+
+  await follow('Skip (no completion)');
+  const again = (await screen.findByText('Cloze window · p1')).closest('li');
+  if (!again) throw new Error('missing cloze step after skip');
+  fireEvent.click(within(again).getByRole('link'));
+  await screen.findByRole('button', { name: 'Complete step' });
+  expect(screen.getByRole('button', { name: 'Complete step' })).not.toHaveAttribute('disabled');
+});
+
+it('hides article body until the learner shows the original', async () => {
+  await openDemo();
+  await follow('Skip (no completion)');
+  await follow('Article');
+  const showOriginal = await screen.findByRole('button', { name: 'Show original' });
+  expect(screen.queryByText(/Morning light slides/)).toBeNull();
+  fireEvent.click(showOriginal);
+  await screen.findByText(/Morning light slides/);
+});
+
 it('hides canonical answers on paragraph and sentence cards', async () => {
   await openDemo();
   expect(screen.queryAllByText(/^p\d+$/)).toHaveLength(0);
@@ -125,6 +246,128 @@ describe.each([
     create: () => createIndexedDbLearnerStorage('route-' + crypto.randomUUID()),
   },
 ])('practice saves ($name)', ({ create }) => {
+  async function openPractice(label: string) {
+    const storage = create();
+    window.history.pushState({}, '', '/?lang=en');
+    render(<App storage={storage} />);
+    await follow('Open paragraph 2');
+    await follow('Learning route');
+    const step = (await screen.findByText(label)).closest('li');
+    if (!step) throw new Error('missing practice');
+    fireEvent.click(within(step).getByRole('link'));
+    return storage;
+  }
+
+  it('honors a reveal from a second tab before the first tab checks its answer', async () => {
+    const storage = await openPractice('Cloze window · p1');
+    const target = 'demo-en-passage:cloze-stub:p1';
+    const [blank] = buildWireframeClozeBlanks(demo, 'p1', target);
+    if (!blank) throw new Error('missing blank');
+    const input = await screen.findByRole('textbox');
+    const check = screen.getByText('Check');
+    const other = render(<App storage={storage} />);
+    fireEvent.click(await within(other.container).findByText('View comparison'));
+    const saved = async () =>
+      (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot?.targetDrafts[
+        target
+      ]?.blankDrafts?.[0];
+    await waitFor(async () => {
+      expect((await saved())?.revealed).toBe(true);
+    });
+    fireEvent.change(input, { target: { value: blank.answer } });
+    fireEvent.click(check);
+    await waitFor(async () => {
+      expect((await saved())?.firstResult).toBe('hinted');
+    });
+    await screen.findByText('First try: correct with help');
+  });
+
+  it('shows each cloze answer only on comparison and preserves the wrong first attempt', async () => {
+    const storage = await openPractice('Cloze window · p3');
+    const target = 'demo-en-passage:cloze-stub:p3';
+    const blanks = buildWireframeClozeBlanks(demo, 'p3', target);
+    const rows = await screen.findAllByRole('listitem');
+    const [first, second] = rows;
+    if (!first || !second || !blanks[1]) throw new Error('missing blanks');
+    const input = within(first).getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'wrong' } });
+    fireEvent.click(within(first).getByText('Check'));
+    expect(screen.queryByText('Correct answer')).toBeNull();
+    fireEvent.click(screen.getByText('View comparison'));
+    expect(input).toHaveValue('wrong');
+    expect(input).toBeDisabled();
+    for (const [index, row] of rows.entries()) {
+      const blank = blanks[index];
+      if (!blank) throw new Error('missing blank');
+      expect(within(row).getByText('Correct answer')).toBeInTheDocument();
+      expect(within(row).getByText(blank.answer)).toBeInTheDocument();
+    }
+    const saved = async () =>
+      (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot?.targetDrafts[
+        target
+      ]?.blankDrafts;
+    await waitFor(async () => {
+      expect(await saved()).toMatchObject([
+        { firstResult: 'incorrect', revealed: true, text: 'wrong' },
+        { revealed: true },
+      ]);
+    });
+    cleanup();
+    window.history.replaceState({}, '', window.location.pathname + '?lang=zh');
+    render(<App storage={storage} />);
+    const resumed = (await screen.findAllByRole('listitem'))[1];
+    if (!resumed) throw new Error('missing resumed blank');
+    expect(screen.queryByText('正确答案')).toBeNull();
+    fireEvent.change(within(resumed).getByRole('textbox'), { target: { value: blanks[1].answer } });
+    fireEvent.click(within(resumed).getByText('检查'));
+    expect(within(resumed).getByText('首次：提示后答对')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('查看对照'));
+    expect(within(resumed).getByText('正确答案')).toBeInTheDocument();
+    expect(within(resumed).getByText(blanks[1].answer)).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await saved())?.[1]?.firstResult).toBe('hinted');
+    });
+  });
+
+  it('starts an editable cloze retry without replacing confirmed evidence', async () => {
+    const storage = await openPractice('Cloze window · p1');
+    const id = 'demo-en-passage:cloze-stub:p1';
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'first' } });
+    fireEvent.click(screen.getByText('Check'));
+    fireEvent.click(await screen.findByText('Complete step'));
+    await screen.findByText(/1\/9 steps done/);
+    const before = (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot
+      ?.targetDrafts[id];
+    expect(before?.blankDrafts?.[0]?.text).toBe('first');
+    await follow('Retry');
+    const input = await screen.findByRole('textbox');
+    expect(input).toBeEnabled();
+    expect(input).toHaveValue('');
+    expect(screen.getByText('Complete step')).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'second' } });
+    fireEvent.click(screen.getByText('Check'));
+    fireEvent.click(screen.getByText('Complete step'));
+    await screen.findByText(/1\/9 steps done/);
+    const after = (await storage.loadRecord(demo.id, demo.contentVersion))?.learningSnapshot;
+    expect(after?.targetDrafts[id]).toEqual(before);
+    expect(Object.values(after?.clozeRetries ?? {})).toMatchObject([
+      { blankDrafts: [{ text: 'second' }] },
+    ]);
+  });
+
+  it('reveals forgotten recall after confirmation and saves once before leaving', async () => {
+    const storage = await openPractice('Paragraph recall · p1');
+    fireEvent.click(await screen.findByText('Cannot recall'));
+    expect(screen.queryByText(/Morning light/)).toBeNull();
+    fireEvent.click(screen.getByText('Confirm forgot'));
+    await screen.findByText(/Morning light/);
+    expect(screen.queryByText('Recalled independently')).toBeNull();
+    await follow('Back to route');
+    await screen.findByText(/1\/9 steps done/);
+    const record = await storage.loadRecord(demo.id, demo.contentVersion);
+    expect(record?.recallResults).toMatchObject([{ finalOutcome: 'forgot' }]);
+  });
+
   it('resumes the most recently practiced article across remounts, regardless of title', async () => {
     const storage = create();
     await openDemo(storage);

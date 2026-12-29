@@ -1,11 +1,14 @@
 import {
+  BlankFirstResult,
   LearningStage,
   PracticeMode,
   QuestionType,
   createEmptyLearnerRecord,
+  type BlankDraftState,
   type LearnerSaveRecord,
   type ProgressVersion,
   type SessionSnapshot,
+  type TargetDraftState,
   type TargetId,
   type TextDocument,
 } from '@recitini/contracts';
@@ -20,8 +23,46 @@ import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.
 
 const PLAN_VERSION = 'wireframe-route-v1';
 
-function localCalendarDay(): string {
-  return new Date().toISOString().slice(0, 10);
+export function learnerLocalCalendarDay(date: Date = new Date()): string {
+  const year = String(date.getFullYear());
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** Merge per-blank cloze rows without erasing confirmed first-result evidence from storage. */
+export function reconcileTargetDraftEvidence(
+  stored: TargetDraftState | undefined,
+  incoming: TargetDraftState,
+): TargetDraftState {
+  if (stored && stored.questionInstanceId !== incoming.questionInstanceId) return incoming;
+  const rows = new Map<string, BlankDraftState>();
+  for (const row of stored?.blankDrafts ?? []) {
+    rows.set(row.blankId, row);
+  }
+  for (const row of incoming.blankDrafts ?? []) {
+    const previous = rows.get(row.blankId);
+    if (previous?.firstResult) {
+      rows.set(row.blankId, {
+        blankId: row.blankId,
+        text: previous.text,
+        revealed: previous.revealed || row.revealed,
+        firstResult: previous.firstResult,
+      });
+      continue;
+    }
+    // A different tab may have revealed the answer before this first submission.
+    if (previous?.revealed && row.firstResult === BlankFirstResult.Correct) {
+      rows.set(row.blankId, { ...row, revealed: true, firstResult: BlankFirstResult.Hinted });
+    } else {
+      rows.set(row.blankId, previous?.revealed ? { ...row, revealed: true } : row);
+    }
+  }
+  return {
+    questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,
+    consecutiveHints: Math.max(stored?.consecutiveHints ?? 0, incoming.consecutiveHints),
+    blankDrafts: [...rows.values()],
+  };
 }
 
 export function routePlanForArticle(article: TextDocument): WireframeRoutePlan {
@@ -58,7 +99,7 @@ export function initialLearningSnapshot(
       expectedQuestionCount: plan.orderedTargetIds.length,
       expectedTotalSeconds: plan.orderedTargetIds.length * 30,
       firstQuestionMayExceedBudget: true,
-      localCalendarDay: localCalendarDay(),
+      localCalendarDay: learnerLocalCalendarDay(),
     },
     queuePosition: 0,
     currentTargetId: firstTarget,
@@ -66,7 +107,7 @@ export function initialLearningSnapshot(
     targetDrafts: {},
     completedTargetIds: [],
     progressVersion,
-    localCalendarDay: localCalendarDay(),
+    localCalendarDay: learnerLocalCalendarDay(),
   };
 }
 
@@ -104,6 +145,31 @@ export function updateSnapshotTarget(
     queuePosition: index,
     currentTargetId: targetId,
     stage: node?.stage ?? snapshot.stage,
+  };
+}
+
+export function mergeTargetDraft(
+  snapshot: SessionSnapshot,
+  targetId: TargetId,
+  draft: TargetDraftState,
+): SessionSnapshot {
+  const original = snapshot.targetDrafts[targetId];
+  if (original && original.questionInstanceId !== draft.questionInstanceId) {
+    const id = draft.questionInstanceId;
+    return {
+      ...snapshot,
+      clozeRetries: {
+        ...snapshot.clozeRetries,
+        [id]: reconcileTargetDraftEvidence(snapshot.clozeRetries?.[id], draft),
+      },
+    };
+  }
+  return {
+    ...snapshot,
+    targetDrafts: {
+      ...snapshot.targetDrafts,
+      [targetId]: draft,
+    },
   };
 }
 

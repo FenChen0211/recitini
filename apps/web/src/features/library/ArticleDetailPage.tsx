@@ -16,6 +16,7 @@ export function ArticleDetailPage() {
   const [article, setArticle] = useState<TextDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
 
   const paragraphFocus = searchParams.get('paragraph') ?? undefined;
   const contentVersion = searchParams.get('cv') ?? undefined;
@@ -79,6 +80,19 @@ export function ArticleDetailPage() {
         <p className="lede">{t('article.focusParagraph', { id: paragraphFocus })}</p>
       ) : null}
 
+      <p className="meta">
+        {showOriginal ? t('article.bodyVisibleNote') : t('article.bodyHiddenNote')}
+      </p>
+      <button
+        type="button"
+        className="button secondary"
+        onClick={() => {
+          setShowOriginal((value) => !value);
+        }}
+      >
+        {showOriginal ? t('article.hideOriginal') : t('article.showOriginal')}
+      </button>
+
       <section className="panel">
         {article.paragraphs.map((paragraph) => {
           const focused = paragraphFocus === paragraph.id;
@@ -88,7 +102,17 @@ export function ArticleDetailPage() {
               className={focused ? 'segment-block segment-block-focus' : 'segment-block'}
             >
               <h2>{paragraph.id}</h2>
-              <p>{excerptForRange(article.bodyText, paragraph.range.start, paragraph.range.end)}</p>
+              {showOriginal ? (
+                <p>
+                  {excerptForRange(article.bodyText, paragraph.range.start, paragraph.range.end)}
+                </p>
+              ) : (
+                <div className="body-placeholder" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              )}
             </article>
           );
         })}

@@ -18,7 +18,13 @@ export interface ArticleLearningState {
 export function useArticleLearning(
   articleId: string | undefined,
   contentVersion: string | undefined,
-): { loading: boolean; failed: boolean; state: ArticleLearningState | null; reload: () => void } {
+): {
+  loading: boolean;
+  failed: boolean;
+  state: ArticleLearningState | null;
+  reload: () => void;
+  refreshQuiet: () => Promise<void>;
+} {
   const storage = useLearnerStorage();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -28,6 +34,25 @@ export function useArticleLearning(
   const reload = useCallback(() => {
     setAttempt((n) => n + 1);
   }, []);
+
+  const refreshQuiet = useCallback(async () => {
+    const current = state;
+    if (!articleId || !current) {
+      return;
+    }
+    const latest = await storage.loadRecord(current.article.id, current.article.contentVersion);
+    if (!latest) {
+      return;
+    }
+    const snapshot = snapshotFromRecord(latest, current.article);
+    setState({
+      article: current.article,
+      record: latest,
+      snapshot,
+      routePlan: routePlanForArticle(current.article),
+      reload,
+    });
+  }, [articleId, reload, state, storage]);
 
   useEffect(() => {
     if (!articleId) {
@@ -85,5 +110,5 @@ export function useArticleLearning(
     };
   }, [articleId, contentVersion, storage, attempt, reload]);
 
-  return { loading, failed, state, reload };
+  return { loading, failed, state, reload, refreshQuiet };
 }
