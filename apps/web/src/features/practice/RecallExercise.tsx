@@ -99,7 +99,7 @@ export function RecallExercise({
             </button>
             <button
               type="button"
-              disabled={disabled || !text.trim()}
+              disabled={(disabled ?? false) || !text.trim()}
               onClick={() => {
                 setFirstActionAt((value) => value ?? new Date().toISOString());
                 setPhase('review');
@@ -107,7 +107,13 @@ export function RecallExercise({
             >
               {t('practice.submitRecall')}
             </button>
-            <button type="button" disabled={disabled} onClick={() => setPhase('confirm-forgot')}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setPhase('confirm-forgot');
+              }}
+            >
               {t('practice.forgot')}
             </button>
           </div>
@@ -118,7 +124,12 @@ export function RecallExercise({
         <div>
           <p className="lede">{t('practice.forgotConfirm')}</p>
           <div className="row">
-            <button type="button" onClick={() => setPhase('recall')}>
+            <button
+              type="button"
+              onClick={() => {
+                setPhase('recall');
+              }}
+            >
               {t('practice.keepTrying')}
             </button>
             <button
@@ -149,13 +160,17 @@ export function RecallExercise({
           <div className="row">
             <button
               type="button"
-              onClick={() => commitRound(RecallFinalOutcome.Independent, BlankFirstResult.Correct)}
+              onClick={() => {
+                commitRound(RecallFinalOutcome.Independent, BlankFirstResult.Correct);
+              }}
             >
               {t('practice.selfPass')}
             </button>
             <button
               type="button"
-              onClick={() => commitRound(RecallFinalOutcome.NeedsPractice, BlankFirstResult.Forgot)}
+              onClick={() => {
+                commitRound(RecallFinalOutcome.NeedsPractice, BlankFirstResult.Forgot);
+              }}
             >
               {t('practice.selfFail')}
             </button>

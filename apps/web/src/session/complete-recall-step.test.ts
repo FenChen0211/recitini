@@ -131,4 +131,73 @@ describe('commitRecallAndCompleteTarget', () => {
     expect(final?.recallResults).toHaveLength(1);
     expect(final?.learningSnapshot?.completedTargetIds).toContain(recallTarget);
   });
+
+  it('retries commit_recall with the latest progress version after a concurrent save', async () => {
+    const storage = createMemoryLearnerStorage();
+    let record = ensureLearnerRecord(DEMO_EN_DOCUMENT, null);
+    const snapshot = initialLearningSnapshot(DEMO_EN_DOCUMENT, record.progressVersion);
+    const persisted = await storage.execute({
+      kind: 'persist_record',
+      operationId: 'op-bootstrap-3',
+      instanceGeneration: record.instanceGeneration,
+      progressVersion: record.progressVersion,
+      record: { ...record, learningSnapshot: snapshot },
+    });
+    if (!persisted.ok) {
+      throw new Error('setup failed');
+    }
+    record = { ...record, progressVersion: persisted.value.progressVersion };
+
+    const paragraphTarget = snapshot.plan.orderedTargetIds[0];
+    if (!paragraphTarget) {
+      throw new Error('missing paragraph target');
+    }
+    const bumped = await storage.execute({
+      kind: 'save_draft',
+      operationId: 'op-other-tab',
+      instanceGeneration: record.instanceGeneration,
+      progressVersion: record.progressVersion,
+      snapshot: {
+        ...snapshot,
+        progressVersion: record.progressVersion,
+        completedTargetIds: [paragraphTarget],
+        currentTargetId: paragraphTarget,
+      },
+    });
+    if (!bumped.ok) {
+      throw new Error('setup save failed');
+    }
+
+    const recallTarget = snapshot.plan.orderedTargetIds.find((id) => id.includes('recall-stub'));
+    if (!recallTarget) {
+      throw new Error('missing recall target');
+    }
+    const result = {
+      roundId: 'round-stale',
+      articleId: DEMO_EN_DOCUMENT.id,
+      contentVersion: DEMO_EN_DOCUMENT.contentVersion,
+      paragraphId: 'p1',
+      completedOn: '2026-12-29',
+      gradingMode: RecallGradingMode.SelfCheck,
+      hintsUsed: false,
+      testStartedAtUtc: '2026-12-29T08:00:00.000Z',
+      firstActionAtUtc: '2026-12-29T08:00:01.000Z',
+      verificationEligible: true,
+      scheduleAdjusted: false,
+      finalOutcome: RecallFinalOutcome.Forgot,
+    };
+
+    await commitRecallAndCompleteTarget(
+      storage,
+      record,
+      snapshot,
+      recallTarget,
+      result,
+      '2026-12-29T08:00:02.000Z',
+    );
+
+    const final = await storage.loadRecord(DEMO_EN_DOCUMENT.id, DEMO_EN_DOCUMENT.contentVersion);
+    expect(final?.recallResults).toHaveLength(1);
+    expect(final?.learningSnapshot?.completedTargetIds).toContain(recallTarget);
+  });
 });

@@ -3,6 +3,7 @@ import {
   PracticeMode,
   QuestionType,
   createEmptyLearnerRecord,
+  type BlankDraftState,
   type LearnerSaveRecord,
   type ProgressVersion,
   type SessionSnapshot,
@@ -22,10 +23,39 @@ import { buildWireframeRoute, type WireframeRoutePlan } from './wireframe-route.
 const PLAN_VERSION = 'wireframe-route-v1';
 
 export function learnerLocalCalendarDay(date: Date = new Date()): string {
-  const year = date.getFullYear();
+  const year = String(date.getFullYear());
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+/** Merge per-blank cloze rows without erasing confirmed first-result evidence from storage. */
+export function reconcileTargetDraftEvidence(
+  stored: TargetDraftState | undefined,
+  incoming: TargetDraftState,
+): TargetDraftState {
+  const rows = new Map<string, BlankDraftState>();
+  for (const row of stored?.blankDrafts ?? []) {
+    rows.set(row.blankId, row);
+  }
+  for (const row of incoming.blankDrafts ?? []) {
+    const previous = rows.get(row.blankId);
+    if (previous?.firstResult) {
+      rows.set(row.blankId, {
+        blankId: row.blankId,
+        text: previous.text,
+        revealed: previous.revealed || row.revealed,
+        firstResult: previous.firstResult,
+      });
+      continue;
+    }
+    rows.set(row.blankId, row);
+  }
+  return {
+    questionInstanceId: stored?.questionInstanceId ?? incoming.questionInstanceId,
+    consecutiveHints: Math.max(stored?.consecutiveHints ?? 0, incoming.consecutiveHints),
+    blankDrafts: [...rows.values()],
+  };
 }
 
 export function routePlanForArticle(article: TextDocument): WireframeRoutePlan {

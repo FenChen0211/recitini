@@ -10,6 +10,7 @@ import {
   completeSnapshotTarget,
   learnerLocalCalendarDay,
   mergeTargetDraft,
+  reconcileTargetDraftEvidence,
   updateSnapshotTarget,
 } from './learning-snapshot.js';
 
@@ -89,7 +90,14 @@ async function runDraftSave(
     throw new Error(result.conflict.message);
   }
   const draft = command.snapshot.targetDrafts[targetId];
-  const reconciled = draft !== undefined ? mergeTargetDraft(base, targetId, draft) : base;
+  const reconciled =
+    draft !== undefined
+      ? mergeTargetDraft(
+          base,
+          targetId,
+          reconcileTargetDraftEvidence(base.targetDrafts[targetId], draft),
+        )
+      : base;
   command = buildCommand(latest, reconciled, targetId, submittedAt);
   const retry = await storage.execute(command);
   if (!retry.ok) {

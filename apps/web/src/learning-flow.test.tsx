@@ -86,7 +86,10 @@ it('keeps cloze first-result after leaving the step', async () => {
   const input = screen.getAllByRole('textbox')[0];
   if (!input) throw new Error('missing cloze input');
   fireEvent.change(input, { target: { value: 'definitely-wrong' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Check' })[0]!);
+  const checkButtons = screen.getAllByRole('button', { name: 'Check' });
+  const firstCheck = checkButtons[0];
+  if (!firstCheck) throw new Error('missing check button');
+  fireEvent.click(firstCheck);
   await screen.findByText('First try: incorrect');
   await follow('Skip (no completion)');
   const again = (await screen.findByText('Cloze window · p1')).closest('li');

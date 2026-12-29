@@ -136,7 +136,7 @@ export function ClozeExercise({
             <input
               aria-label={t('practice.clozeInput', { n: blank.sentenceId })}
               value={inputs[blank.blankId] ?? ''}
-              disabled={disabled || Boolean(firstResults[blank.blankId])}
+              disabled={(disabled ?? false) || Boolean(firstResults[blank.blankId])}
               onChange={(event) => {
                 const next = { ...inputs, [blank.blankId]: event.target.value };
                 setInputs(next);
@@ -145,7 +145,13 @@ export function ClozeExercise({
             />
             <span>{blank.suffix}</span>
             <div className="row">
-              <button type="button" disabled={disabled} onClick={() => handleCheck(blank)}>
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  handleCheck(blank);
+                }}
+              >
                 {t('practice.checkBlank')}
               </button>
               {firstResults[blank.blankId] ? (

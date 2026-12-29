@@ -36,7 +36,7 @@ export function LearnTargetPage() {
   );
   const routePath = articleId ? `/articles/${articleId}/learn` : '/';
 
-  const { loading, failed, state, reload } = useArticleLearning(articleId, contentVersion);
+  const { loading, failed, state, refreshQuiet } = useArticleLearning(articleId, contentVersion);
   const step = state && targetId ? findWireframeStep(state.routePlan, targetId) : undefined;
 
   const canonicalIds = useMemo(() => {
@@ -107,10 +107,6 @@ export function LearnTargetPage() {
     );
   }
 
-  const isSort =
-    step.kind === WireframeRouteKind.ParagraphOrder ||
-    step.kind === WireframeRouteKind.SentenceOrder;
-
   async function finishStep(snapshotOverride?: SessionSnapshot) {
     if (!state || !targetId || saving) return;
     const activeExercise = exercise.current;
@@ -143,7 +139,7 @@ export function LearnTargetPage() {
     const submittedAt = new Date().toISOString();
     try {
       await createTargetDraftSave(state.record, merged, targetId, submittedAt)(storage);
-      reload();
+      await refreshQuiet();
     } catch {
       setMessage(t('route.saveFailed'));
     }
@@ -185,7 +181,7 @@ export function LearnTargetPage() {
   const isRecall = step.kind === WireframeRouteKind.RecallStub && step.paragraphId;
 
   const clozeReady =
-    isCloze && state && targetId && step.paragraphId
+    isCloze && targetId && step.paragraphId
       ? buildWireframeClozeBlanks(state.article, step.paragraphId, targetId).every((blank) =>
           clozeDraft?.blankDrafts?.some(
             (item) => item.blankId === blank.blankId && item.firstResult,
@@ -201,7 +197,6 @@ export function LearnTargetPage() {
         </p>
         <h1>{t(step.labelKey, step.labelParams)}</h1>
         <ClozeExercise
-          key={state.record.progressVersion}
           article={state.article}
           paragraphId={step.paragraphId}
           targetId={targetId}
