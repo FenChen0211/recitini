@@ -93,6 +93,12 @@ export function HomePage() {
 
       <h1>{t('home.title')}</h1>
 
+      <div className="row">
+        <Link className="button secondary" to={{ pathname: '/stats', search: langSearch }}>
+          {t('home.stats')}
+        </Link>
+      </div>
+
       {continueLearning ? (
         <section className="panel">
           <h2>{t('home.continueLearning')}</h2>

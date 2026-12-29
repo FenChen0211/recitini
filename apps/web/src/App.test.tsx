@@ -31,6 +31,16 @@ describe('App (A1 library shell)', () => {
     expect(openP2.getAttribute('href')).toContain('lang=en');
   });
 
+  it('opens the statistics wireframe from the home entry', async () => {
+    window.history.pushState({}, '', '/?lang=en');
+    const storage = createMemoryLearnerStorage();
+    render(<App storage={storage} />);
+    fireEvent.click(screen.getByRole('link', { name: 'Statistics' }));
+    expect(await screen.findByRole('heading', { name: 'Learning statistics' })).toBeTruthy();
+    expect(await screen.findByText('Learning overview')).toBeTruthy();
+    expect(document.querySelectorAll('.calendar-day')).toHaveLength(30);
+  });
+
   it('retries a failed library read without reporting an empty library', async () => {
     window.history.pushState({}, '', '/?lang=en');
     const storage = createMemoryLearnerStorage();
